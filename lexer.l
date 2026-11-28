@@ -7,16 +7,16 @@
 %x ST_RAW_STRING
 
 %{
-#define YY_DECL int odin_lex(void)
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include "parser.tab.h"
 
+#define YY_DECL int raw_lex(void)
+int raw_lex(void);
 char *strip_us(const char *src, char *dest);
 void append_utf8(char *dest, unsigned int codepoint);
 unsigned int first_codepoint(const unsigned char *s);
-static int comment_seen = 0;   // показывает, встречался ли комментарий между токенами
 static int comment_depth = 0;  // хранит глубину вложенных многострочных комментариев
 
 static int cur_line = 1, cur_col = 1;   // текущий номер строки и столбца
@@ -61,11 +61,11 @@ ESC_UNICODE32 \\U{HEX_DIGIT}{8}
     char *buf = string;   // указатель на тот буфер, с которым сейчас работает лексер
 %}
 
-"//"[^\n]*                          { comment_seen = 1; }
+"//"[^\n]*                          {  }
 
-"/*"                                 { comment_depth = 1; comment_seen = 1; BEGIN(ST_COMMENT); }
+"/*"                                 { comment_depth = 1; BEGIN(ST_COMMENT); }
 <ST_COMMENT>"/*"                    { comment_depth++; }
-<ST_COMMENT>\n                      { return '\n'; }   /* перевод строки внутри комментария */
+<ST_COMMENT>\n                      { return NL; }   /* перевод строки внутри комментария */
 <ST_COMMENT>.                       { }
 <ST_COMMENT><<EOF>>                 { fprintf(stderr, "Lex error: unclosed comment\n"); BEGIN(INITIAL); return LEX_ERROR; }
 <ST_COMMENT>"*/"                    { comment_depth--; if (comment_depth == 0) { BEGIN(INITIAL); } }
@@ -200,9 +200,7 @@ ESC_UNICODE32 \\U{HEX_DIGIT}{8}
 ":="        { return OP_DECL_INFERRED; }
 
 "+"         { return '+'; }
-"++"        { return OP_INC; }
 "-"         { return '-'; }
-"--"        { return OP_DEC; }
 "*"         { return '*'; }
 "/"         { return '/'; }
 "%"         { return '%'; }
@@ -231,7 +229,7 @@ ESC_UNICODE32 \\U{HEX_DIGIT}{8}
     /* идентификаторы и пробелы */
 ({LETTER}|_)({LETTER}|{DIGIT}|_)*   { yylval.str_val = strdup(yytext); return ID; }
 [ \t\r]+                            { /* пропускаем пробелы */ }
-\n                                  { return '\n'; }
+\n                                  { return NL; }
 "\\"[ \t\r]*\n                       { /* \ поглощает перевод строки */ }
 <*>.                                { fprintf(stderr, "Lex error: unknown symbol '%s' at %d:%d\n", yytext, yylloc.first_line, yylloc.first_column); return LEX_ERROR; }
 
@@ -284,186 +282,41 @@ void append_utf8(char *dest, unsigned int codepoint) {
     strcat(dest, utf8);
 }
 
-int odin_lex(void);
-
-static int  last_token = 0;     // какой токен вернули в прошлый раз
-static char bracket_stack[256]; // стек открытых скобок: '(', '[', '{', 'P' (параметры proc), 'T' (тип)
-static int  bracket_top = 0;    // 
-
-/* Ждём '{' тела: заголовок if/for/switch или сигнатура proc (-> T {).
-   Такая '{' это блок, а не составной литерал Pair{...}. */
-enum { BLK_NONE, BLK_HEADER, BLK_PROC };
-static int block_kind  = BLK_NONE;
-static int block_depth = 0;   // уровень скобок, на котором ждём '{' 
-
-/* один токен обратной подстановки (подглядывание вперёд) */
-static int has_back = 0, back_tok = 0; // флаг есть ли что-то в кармане? и номер отложенного токена 
-static YYSTYPE back_val;    // значение отложенного токена
-static YYLTYPE back_loc;    // позиция отложенного токена
-
-static int raw_next(void)
-{
-    if (has_back) {
-        has_back = 0;
-        yylval = back_val; 
-        yylloc = back_loc;
-
-        return back_tok;
-    }
-    return odin_lex();
-}
-
-static void unget(int tok)
-{
-    back_tok = tok; 
-    back_val = yylval; 
-    back_loc = yylloc; 
-    has_back = 1;
-}
-
-/* После каких токенов Odin вставляет ; */
-static int can_end_stmt(int tok)
-{
-    switch (tok) {
-        case ID:
-        case INT_LIT: case FLOAT_LIT: case STRING_LIT:
-        case RAW_STRING_LIT: case RUNE_LIT: case IMAGINARY_LIT:
-        case BOOL_LIT: case NIL: case UNDEFINED:
-        case BREAK: case CONTINUE: case FALLTHROUGH: case RETURN:
-        case OR_RETURN: case OR_BREAK: case OR_CONTINUE:
-        case BOOL: case INT: case F32: case F64:
-        case STRING: case RUNE:
-        case '?': case ')': case ']': case '}':
-            return 1;
-        default:
-            return 0;
-    }
-}
+/* ---- '{' блока или '{' литерала Pair{...} ---- */
+static int prev_tok = 0;      // предыдущий токен
+static int paren = 0;         // глубина скобок ( ) и [ ]
+static int header = 0;        // 0 — нет; 1 — шапка if/for/switch; 2 — сигнатура proc
+static int header_paren = 0;  // глубина скобок, на которой началась шапка
 
 /* токены, после которых может начинаться оператор */
+/*начало файла (0), перенос строки или ;;
+{ или } (начало блока, конец блока);
+else (как в else if);
+do (for x do if ...);
+: (как в case 1: if ...).*/
 static int stmt_start(int t)
 {
-    return t == 0 || t == AUTO_SEMI || t == ';' || t == '{' || t == LIT_LBRACE
-        || t == '}' || t == ELSE || t == DO || t == ':';
-}
-
-/* после '}' на той же строке может сразу идти оператор (без ;) */
-static int stmt_after_rbrace(int t)
-{
-    switch (t) {
-        case ID: case FOR: case SWITCH:
-        case RETURN: case BREAK: case CONTINUE: case DEFER: case USING:
-            return 1;
-        default:
-            return 0;
-    }
-}
-
-/* внутри ( ) или [ ] переводы строк не разделяют операторы */
-static int in_brackets(void)
-{
-    return bracket_top > 0 &&
-           (bracket_stack[bracket_top - 1] == '(' || bracket_stack[bracket_top - 1] == '[');
+    return t == 0 || t == NL || t == ';' || t == '{' || t == '}'
+        || t == ELSE || t == DO || t == ':';
 }
 
 int yylex(void)
 {
-    static int at_eof = 0; // означает, что лексер уже достиг конца файла
-    if (at_eof) return 0;
+    int t = raw_lex();
 
-    for (;;) {
-        int tok = raw_next();
-
-        if (tok == '\n') {
-            if (last_token == DO) {
-                fprintf(stderr, "Lex error: the body of 'do' must be on the same line as 'do'\n");
-                return LEX_ERROR;
-            }
-            if (in_brackets() || !can_end_stmt(last_token))
-                continue;
-
-            YYLTYPE nl = yylloc;  /* позиция перевода строки */
-            int after_rbrace = (last_token == '}');    // перед переводом строки была закрывающая фигурная скобка или нет
-            int after_sig = (block_kind == BLK_PROC);  // ожидается тело функции после её сигнатуры
-            int after_hdr = (block_kind == BLK_HEADER && bracket_top == block_depth);  // ожидается тело конструкции if, for или switch
-
-            if (after_rbrace || after_sig || after_hdr) {
-                comment_seen = 0;
-                int nt;
-                do { 
-                    nt = raw_next(); 
-                } while (nt == '\n');
-                unget(nt);
-
-                /* '}' <перевод строки> else   или   proc() <перевод строки> '{' (строго следующая строка) */
-                if ((after_rbrace && nt == ELSE && !comment_seen) ||
-                    (after_sig && nt == '{' && back_loc.first_line == nl.last_line) ||
-                    (after_hdr && nt == '{'))             /* if/for/switch cond <перевод строки> '{' */
-                    continue;                             /* здесь перевод строки не заканчивает оператор */
-            }
-
-            yylloc = nl;
-            last_token = AUTO_SEMI;
-            if (!after_hdr) {
-                block_kind = BLK_NONE;      /* терминатор внутри заголовка if/switch: '{' тела ещё впереди */
-            }
-            return AUTO_SEMI;
-        }
-
-        if (tok == 0) {
-            at_eof = 1;
-            if (can_end_stmt(last_token)) {
-                last_token = AUTO_SEMI;
-                return AUTO_SEMI;
-            }
-            return 0;
-        }
-
-        /* '}' и сразу за ней на той же строке оператор: вставляем AUTO_SEMI */
-        if (last_token == '}' && stmt_after_rbrace(tok) && !in_brackets()) {
-            unget(tok);
-            last_token = AUTO_SEMI;
-            return AUTO_SEMI;
-        }
-
-        /* ждём '{' тела блока */
-        if ((tok == IF && stmt_start(last_token)) || tok == FOR || tok == SWITCH) {
-            block_kind = BLK_HEADER; 
-            block_depth = bracket_top;
-        } 
-        else if (tok == PROC) {
-            block_kind = BLK_PROC;   
-            block_depth = bracket_top;
-        } 
-        else if (tok == DO || (tok == ';' && block_kind == BLK_PROC)) {
-            block_kind = BLK_NONE;
-        }
-
-        if (tok == '{') {
-            if (block_kind != BLK_NONE && bracket_top == block_depth)
-                block_kind = BLK_NONE;                    /* '{' тела: блок */
-            else if (last_token == ID)
-                tok = LIT_LBRACE;                         /* Pair{...} */
-        }
-
-        /* стек открытых скобок; '(' сразу после proc помечаем 'P' (список параметров) */
-        if (tok == '(' || tok == '[' || tok == '{' || tok == LIT_LBRACE) {
-            if (bracket_top < 256) {
-                char c = (tok == LIT_LBRACE) ? '{' : (char)tok;
-                if (tok == '(' && last_token == PROC) {
-                    c = 'P';   /* параметры proc */
-                }
-                else if (tok == '[' && !can_end_stmt(last_token)) {
-                     c = 'T';   /* скобки типа [N]T */
-                }
-                bracket_stack[bracket_top++] = c;
-            }
-        } else if (tok == ')' || tok == ']' || tok == '}') {
-            if (bracket_top > 0) 
-                bracket_top--;
-        }
-
-        last_token = tok;
-        return tok;
+    if (t == IF && stmt_start(prev_tok))        { header = 1; header_paren = paren; }
+    else if (t == FOR || t == SWITCH)           { header = 1; header_paren = paren; }
+    else if (t == PROC && header == 0)          { header = 2; header_paren = paren; }
+    else if (t == DO)                           { header = 0; }
+    else if (t == '(' || t == '[')              { paren++; }
+    else if (t == ')' || t == ']')              { paren--; }
+    else if ((t == NL || t == ';') && header == 2 && paren == header_paren)
+                                                { header = 0; }
+    else if (t == '{') {
+        if (header && paren == header_paren)    header = 0;        /* блок */
+        else if (prev_tok == ID)                t = LIT_LBRACE;    /* литерал */
     }
+
+    prev_tok = t;
+    return t;
 }

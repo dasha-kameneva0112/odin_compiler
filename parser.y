@@ -48,8 +48,7 @@ void yyerror(const char *s);
 %token OP_ARROW OP_DECL_TYPED OP_DECL_INFERRED OP_MOD2
 
 %token LEX_ERROR
-%token AUTO_SEMI
-%token OP_INC OP_DEC        /* ++ и -- : в Odin нет такого оператора, ловим ошибку */
+%token NL
 %token LIT_LBRACE                /* { составного литерала Pair{...} (отличаем от { блока в лексере) */
 
 
@@ -63,12 +62,12 @@ void yyerror(const char *s);
 %left '+' '-' 
 %left '*' '/' '%' OP_MOD2 
 %precedence UNARY
-%precedence '(' '[' '.' OR_RETURN OR_BREAK OR_CONTINUE 
+%precedence '(' '[' '.' OR_RETURN OR_BREAK OR_CONTINUE   // ??????????  
 
 %%
 // общий разделитель операторов
 stmt_terminator: ';'
-               | AUTO_SEMI
+               | NL
                ;
 
 // один или несколько разделителей подряд
@@ -81,22 +80,33 @@ opt_terms: %empty
          ;
 
 
+// перевод строки \n
+nl_list: NL
+       | nl_list NL
+       ;
+
+nl_list_opt:%empty
+           | nl_list
+           ;
+
 // Верхний уровень (программа) 
 //  package main
 //  import "core:fmt"
 //  main :: proc() { }    
-program: package_clause top_list 
+program: nl_list_opt package_clause opt_terms
+       | nl_list_opt package_clause terms top_list opt_terms
        ;
 
-package_clause: PACKAGE ID terms
+
+package_clause: PACKAGE ID 
               ;
 
-top_list: %empty
-        | top_list top_item
+top_list: top_item
+        | top_list terms top_item
         ;
 
-top_item: import_decl terms
-        | base_decl terms
+top_item: import_decl
+        | base_decl
         ;
 
 
@@ -120,14 +130,13 @@ proc_decl: id_list OP_DECL_TYPED PROC '(' param_list_opt ')' return_type block
          ;
 
 // Список пораметров  
-param_list_opt: %empty                 
-              | param_list              
-              | param_list ','
-              | param_list AUTO_SEMI
+param_list_opt: nl_list_opt             
+              | nl_list_opt param_list ',' nl_list_opt
+              | nl_list_opt param_list nl_list_opt
               ;
 
-param_list: param                      
-          | param_list ',' param       
+param_list: param                    
+          | param_list ',' nl_list_opt param       
           ;
 
 param: id_list ':' type_expr          
@@ -141,19 +150,19 @@ id_list: ID
 // Тип возвращаемого значения 
 return_type: %empty                               
            | OP_ARROW type_expr                     
-           | OP_ARROW '(' return_type_list ')'     
+           | OP_ARROW '(' nl_list_opt return_type_list nl_list_opt ')'     
+           | OP_ARROW '(' nl_list_opt return_type_list ',' nl_list_opt ')' 
            ;
 
 return_type_list: type_expr
-                | return_type_list ',' type_expr
-                | return_type_list ','
+                | return_type_list ',' nl_list_opt  type_expr
                 ;
 
 // Переменные 
 //  x: int = 5   x: int   x := 5   x, y := 1, 2   MAX: int : 100  a: [3]int = {1, 2, 3}
-var_decl: id_list ':' type_expr '=' init_list 
+var_decl: id_list ':' type_expr '=' nl_list_opt init_list 
         | id_list ':' type_expr
-        | id_list OP_DECL_INFERRED expr_list
+        | id_list OP_DECL_INFERRED nl_list_opt expr_list  // ":="
         ;
 
 // Константа 
@@ -163,9 +172,9 @@ var_decl: id_list ':' type_expr '=' init_list
 //   MAX: int : 100   
 //   C, D, E: f32 : 1.0, 2.0, 3.0
 //   A, B :: 10, 20                
-const_decl: id_list OP_DECL_TYPED expr_list 
+const_decl: id_list OP_DECL_TYPED  nl_list_opt expr_list   //"::" 
           | id_list OP_DECL_TYPED type_core
-          | id_list  ':' type_expr ':' expr_list
+          | id_list  ':' type_expr ':' nl_list_opt expr_list
           ;
 
 // Тип - имя или составной  
@@ -177,11 +186,11 @@ type_expr: ID
 type_core: base_type                                
          | array_type                       
          | STRUCT '{' field_list_opt '}'
-         | ENUM '{' enum_body_opt '}'          
+         | ENUM nl_list_opt '{' enum_body_opt '}'          
          ;
 
 /* [N]T   [?]T   []T (срез)   [dynamic]T */   
-array_type: '[' expr ']' type_expr
+array_type: '[' nl_list_opt  expr ']' type_expr
           | '[' '?' ']' type_expr
           | '[' ']' type_expr
           | '[' DYNAMIC ']' type_expr
@@ -205,14 +214,13 @@ init_item: expr
          ;
 
 // Поля структуры 
-field_list_opt: %empty                
-              | field_list          
-              | field_list ','            
-              | field_list AUTO_SEMI
+field_list_opt: nl_list_opt               
+              | nl_list_opt  field_list nl_list_opt           
+              | nl_list_opt  field_list ',' nl_list_opt             
               ;
 
 field_list: field_decl                   
-          | field_list ',' field_decl      
+          | field_list ',' nl_list_opt field_decl      
           ;
 
 field_decl: id_list ':' type_expr   
@@ -220,24 +228,19 @@ field_decl: id_list ':' type_expr
           ;
 
 // Поля enum 
-enum_body_opt: %empty                               
-             | enum_body                       
-             | enum_body ','                         
-             | enum_body AUTO_SEMI
+enum_body_opt: nl_list_opt                              
+             | nl_list_opt enum_body  nl_list_opt                      
+             | nl_list_opt enum_body ',' nl_list_opt                        
              ;
 
 enum_body: enum_item                                  
-         | enum_body ',' enum_item                 
+         | enum_body ',' nl_list_opt  enum_item                 
          ;
 
 enum_item: ID                                        
          | ID '=' expr                            
          ;
 
-
-// Блоки кода 
-control_block: block
-             ;
 
 block: '{' stmt_list_opt '}'
      ;
@@ -266,8 +269,6 @@ stmt: simple_stmt
     | expr_list OP_DECL_TYPED type_core                                      /* локальный struct/enum */
     | expr_list OP_DECL_TYPED PROC '(' param_list_opt ')' return_type block    /* локальная процедура   */
     | expr_list OP_DECL_TYPED PROC '{' id_list '}'     
-    | expr OP_INC { yyerror("Postfix '++' statement is not supported"); YYERROR; }
-    | expr OP_DEC { yyerror("Postfix '--' statement is not supported"); YYERROR; }/* группа перегрузок     */
     ;
 
 // Простые операторы-выражения 
@@ -279,20 +280,20 @@ stmt: simple_stmt
 //    x: int : 5 (const), 
 //    x += 1, 
 //    f()             
-simple_stmt: expr_list '=' expr_list
-           | expr_list OP_DECL_INFERRED expr_list
-           | expr_list OP_DECL_TYPED expr_list
+simple_stmt: expr_list '=' nl_list_opt  expr_list
+           | expr_list OP_DECL_INFERRED nl_list_opt  expr_list
+           | expr_list OP_DECL_TYPED nl_list_opt expr_list
            | expr_list ':' type_expr
-           | expr_list ':' type_expr '=' init_list
-           | expr_list ':' type_expr ':' expr_list
-           | expr OP_ADD_ASSIGN expr      /* += */
-           | expr OP_SUB_ASSIGN expr      /* -= */
-           | expr OP_MUL_ASSIGN expr      /* *= */
-           | expr OP_DIV_ASSIGN expr      /* /= */
-           | expr OP_MOD_ASSIGN expr      /* %= */
-           | expr OP_MOD2_ASSIGN expr     /* %%= */
-           | expr OP_LOG_AND_ASSIGN expr  /* &&= */
-           | expr OP_LOG_OR_ASSIGN expr   /* ||= */
+           | expr_list ':' type_expr '=' nl_list_opt init_list
+           | expr_list ':' type_expr ':' nl_list_opt expr_list
+           | expr OP_ADD_ASSIGN nl_list_opt expr      /* += */
+           | expr OP_SUB_ASSIGN nl_list_opt expr      /* -= */
+           | expr OP_MUL_ASSIGN nl_list_opt expr      /* *= */
+           | expr OP_DIV_ASSIGN nl_list_opt expr      /* /= */
+           | expr OP_MOD_ASSIGN nl_list_opt expr      /* %= */
+           | expr OP_MOD2_ASSIGN nl_list_opt expr     /* %%= */
+           | expr OP_LOG_AND_ASSIGN nl_list_opt expr  /* &&= */
+           | expr OP_LOG_OR_ASSIGN nl_list_opt expr   /* ||= */
            | expr { if (!$1) { yyerror("Expression is not used"); YYERROR; } }
            ;
 
@@ -311,12 +312,12 @@ expr_opt: %empty
 //    if x > 0 { } else { } 
 //    if x > 0 { } else if y > 0 { } else { }
 //    if x := f(); x > 0 { }      
-if_stmt: IF expr control_block
-       | IF expr control_block ELSE control_block
-       | IF expr control_block ELSE if_stmt
-       | IF simple_stmt stmt_terminator expr control_block
-       | IF simple_stmt stmt_terminator expr control_block ELSE control_block
-       | IF simple_stmt stmt_terminator expr control_block ELSE if_stmt
+if_stmt: IF expr nl_list_opt block
+       | IF expr nl_list_opt block ELSE block
+       | IF expr nl_list_opt block ELSE if_stmt
+       | IF simple_stmt ';' expr block
+       | IF simple_stmt ';' expr block ELSE block
+       | IF simple_stmt ';' expr block ELSE if_stmt
        ;
 
 // for { } 
@@ -325,13 +326,13 @@ if_stmt: IF expr control_block
 //    for k, v in m { }
 //    for i := 0; i < n; i += 1 { } 
 //    ... do stmt     
-for_stmt: FOR control_block
-        | FOR expr control_block
-        | FOR expr_list IN expr control_block
-        | FOR simple_stmt_opt ';' expr_opt ';' simple_stmt_opt control_block
+for_stmt: FOR nl_list_opt block
+        | FOR expr nl_list_opt block
+        | FOR expr_list IN nl_list_opt expr nl_list_opt block
+        | FOR simple_stmt_opt ';' nl_list_opt  expr_opt ';' nl_list_opt simple_stmt_opt nl_list_opt block
         | FOR expr DO stmt
-        | FOR expr_list IN expr DO stmt
-        | FOR simple_stmt_opt ';' expr_opt ';' simple_stmt_opt DO stmt
+        | FOR expr_list IN nl_list_opt expr DO stmt
+        | FOR simple_stmt_opt ';' nl_list_opt  expr_opt ';' nl_list_opt simple_stmt_opt DO stmt
         ;
 
 // switch x { } 
@@ -339,13 +340,13 @@ for_stmt: FOR control_block
 //    switch y := f(); y { } 
 //    switch y := f(); { }    */
 switch_stmt: SWITCH switch_body
-           | SWITCH expr switch_body
-           | SWITCH simple_stmt stmt_terminator expr switch_body
-           | SWITCH simple_stmt stmt_terminator switch_body
+           | SWITCH expr nl_list_opt switch_body
+           | SWITCH simple_stmt ';' expr switch_body
+           | SWITCH simple_stmt ';' switch_body
            ;
 
 // Тело оператора switch 
-switch_body: '{' case_list '}'
+switch_body: '{' nl_list_opt case_list '}'
            ;
 
 // Список ветвей case 
@@ -370,107 +371,105 @@ fall_tail: FALLTHROUGH opt_terms
 
 // Список выражений 
 expr_list: expr                  
-         | expr_list ',' expr 
+         | expr_list ',' nl_list_opt  expr 
          ;
 
 // Выражения 
-expr: ID                                { $$ = 0; }
-    | INT_LIT                           { $$ = 0; }
-    | FLOAT_LIT                         { $$ = 0; }
-    | STRING_LIT                        { $$ = 0; }
-    | RAW_STRING_LIT                    { $$ = 0; }
-    | IMAGINARY_LIT                     { $$ = 0; }
-    | RUNE_LIT                          { $$ = 0; }
-    | NIL                               { $$ = 0; }
-    | UNDEFINED                         { $$ = 0; }
-    | BOOL_LIT                          { $$ = 0; }
-    | '(' expr ')'                      { $$ = 0; }
+expr: ID                               { $$ = 0; }       
+    | INT_LIT                          { $$ = 0; } 
+    | FLOAT_LIT                        { $$ = 0; }
+    | STRING_LIT                       { $$ = 0; }
+    | RAW_STRING_LIT                   { $$ = 0; }
+    | IMAGINARY_LIT                    { $$ = 0; }
+    | RUNE_LIT                         { $$ = 0; }
+    | NIL                              { $$ = 0; }
+    | UNDEFINED                        { $$ = 0; }
+    | BOOL_LIT                         { $$ = 0; }
+    | '(' nl_list_opt expr nl_list_opt ')'                     { $$ = 0; }
 
 // унарные (приоритет UNARY) 
-    | '+' expr %prec UNARY              { $$ = 0; }
-    | '-' expr %prec UNARY              { $$ = 0; }
-    | '!' expr %prec UNARY              { $$ = 0; }
-    | AUTO_CAST expr %prec UNARY        { $$ = 0; }
+    | '+' nl_list_opt  expr %prec UNARY      { $$ = 0; }   
+    | '-' nl_list_opt  expr %prec UNARY      { $$ = 0; }        
+    | '!'  nl_list_opt  expr %prec UNARY     { $$ = 0; }         
+    |AUTO_CAST  nl_list_opt  expr %prec UNARY          { $$ = 0; }
 
 // бинарные: логика 
-    | expr OP_LOG_OR expr               { $$ = 0; }
-    | expr OP_LOG_AND expr              { $$ = 0; }
+    | expr OP_LOG_OR nl_list_opt expr              { $$ = 0; }
+    | expr OP_LOG_AND nl_list_opt expr             { $$ = 0; }
 
 // сравнения 
-    | expr OP_EQ expr                   { $$ = 0; }
-    | expr OP_NE expr                   { $$ = 0; }
-    | expr '<' expr                     { $$ = 0; }
-    | expr '>' expr                     { $$ = 0; }
-    | expr OP_LE expr                   { $$ = 0; }
-    | expr OP_GE expr                   { $$ = 0; }
+    | expr OP_EQ nl_list_opt expr    { $$ = 0; }        
+    | expr OP_NE nl_list_opt expr    { $$ = 0; }             
+    | expr '<' nl_list_opt expr      { $$ = 0; }            
+    | expr '>' nl_list_opt expr      { $$ = 0; }             
+    | expr OP_LE nl_list_opt expr    { $$ = 0; }             
+    | expr OP_GE nl_list_opt expr    { $$ = 0; }        
 
 // арифметика и битовые 
-    | expr '+' expr                     { $$ = 0; }
-    | expr '-' expr                     { $$ = 0; }
-    | expr '*' expr                     { $$ = 0; }
-    | expr '/' expr                     { $$ = 0; }
-    | expr '%' expr                     { $$ = 0; }
-    | expr OP_MOD2 expr                 { $$ = 0; }
+    | expr '+'  nl_list_opt expr         { $$ = 0; }          
+    | expr '-'  nl_list_opt expr         { $$ = 0; }        
+    | expr '*'  nl_list_opt expr         { $$ = 0; }        
+    | expr '/'  nl_list_opt expr         { $$ = 0; }    
+    | expr '%' nl_list_opt expr          { $$ = 0; }      
+    | expr OP_MOD2 nl_list_opt expr      { $$ = 0; }       
 
 // or_else и диапазоны 
-    | expr OR_ELSE expr                 { $$ = 0; }
-    | expr OP_RANGE expr                { $$ = 0; }
-    | expr OP_RANGE_INCLUSIVE expr      { $$ = 0; }
-    | expr OP_RANGE_EXCLUSIVE expr      { $$ = 0; }
+    | expr OR_ELSE nl_list_opt expr               { $$ = 0; }
+    | expr OP_RANGE nl_list_opt expr              { $$ = 0; } 
+    | expr OP_RANGE_INCLUSIVE nl_list_opt expr    { $$ = 0; } 
+    | expr OP_RANGE_EXCLUSIVE nl_list_opt expr    { $$ = 0; } 
 
 // тернарные формы 
     | expr '?' expr ':' expr  %prec '?' { $$ = 0; }
-    | expr IF expr ELSE expr %prec IF   { $$ = 0; }
+    | expr IF expr ELSE expr %prec IF  { $$ = 0; }
 
 // постфиксные 
-    | expr OR_RETURN                    { $$ = 1; }
-    | expr OR_BREAK                     { $$ = 1; }
-    | expr OR_CONTINUE                  { $$ = 1; }
-    | expr '(' arg_list_opt ')'         { $$ = 1; }
-    | base_type '(' arg_list_opt ')'    { $$ = 0; }   /* int(x), f64(x) — явное приведение */
-    | expr '[' expr ']'                 { $$ = 0; }
-    | expr '.' ID                       { $$ = 0; }
-    | '.' ID                            { $$ = 0; }   /* неявный селектор enum: .Red */
+    | expr OR_RETURN                 { $$ = 1; }  
+    | expr OR_BREAK                  { $$ = 1; } 
+    | expr OR_CONTINUE               { $$ = 1; }
+    | expr '(' arg_list_opt ')'      { $$ = 1; }   
+    | base_type '(' arg_list_opt ')' { $$ = 0; }   /* int(x), f64(x) — явное приведение */
+    | expr '[' nl_list_opt  expr  nl_list_opt ']'       { $$ = 0; }      
+    | expr '.' ID                     { $$ = 0; }       
+    | '.' ID          { $$ = 0; }     /* неявный селектор enum: .Red */
 
 // приведение типа 
     | CAST '(' type_expr ')' expr %prec UNARY { $$ = 0; }
 
     /* литерал массива: [3]int{1, 2, 3}   []int{}   [dynamic]int{} */
-    | array_type '{' elem_list_opt '}'  { $$ = 0; }
+    | array_type '{' elem_list_opt '}'{ $$ = 0; }
 
     /* литерал структуры: Pair{x = 1, y = 2}   Pair{1, 2}   pkg.Pair{} */
-    | ID LIT_LBRACE lit_elem_list_opt '}'              { $$ = 0; }
-    | expr '.' ID LIT_LBRACE lit_elem_list_opt '}'     { $$ = 0; }
+    | ID LIT_LBRACE lit_elem_list_opt '}'    { $$ = 0; }         
+    | expr '.' ID LIT_LBRACE lit_elem_list_opt '}'   { $$ = 0; }  
     ;
 
-arg_list_opt: %empty                       
-           | arg_list                      
-           | arg_list ','
+arg_list_opt: nl_list_opt                     
+           | nl_list_opt arg_list  nl_list_opt                   
+           | nl_list_opt arg_list ',' nl_list_opt
            ;
 
 arg_list: expr
-        | arg_list ',' expr
+        | arg_list ',' nl_list_opt expr
         ;
 
-elem_list_opt: %empty 
-             | elem_list 
-             | elem_list ','
-             | elem_list AUTO_SEMI
+elem_list_opt: nl_list_opt
+             | nl_list_opt elem_list nl_list_opt 
+             | nl_list_opt elem_list ',' nl_list_opt
              ;
 
 elem_list: expr 
-         | elem_list ',' expr 
+         | elem_list ',' nl_list_opt expr 
          ;
 
 // элементы литерала структуры: значение или имя = значение
-lit_elem_list_opt: %empty
-                 | lit_elem_list
-                 | lit_elem_list ','
-                 | lit_elem_list AUTO_SEMI
+lit_elem_list_opt: nl_list_opt
+                 | nl_list_opt lit_elem_list nl_list_opt
+                 | nl_list_opt lit_elem_list ',' nl_list_opt
                  ;
 
 lit_elem_list: lit_elem
-             | lit_elem_list ',' lit_elem
+             | lit_elem_list ',' nl_list_opt lit_elem
              ;
 
 lit_elem: expr
