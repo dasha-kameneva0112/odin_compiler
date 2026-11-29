@@ -21,7 +21,7 @@ void yyerror(const char *s);
 %define parse.error verbose
 %start program
 %type <int_val> expr    /* 1 = выражение может быть оператором (вызов, or_return...) */
-%type <int_val> stmt plain_stmt brace_stmt stmt_list seq_p seq_b if_stmt else_clause
+%type <int_val> stmt line_stmt brace_stmt stmt_list stmts_end_line stmts_end_braced if_stmt else_clause
    /* 1 = это 'if' без else */
 %type <int_val> expr_list simple_stmt
 
@@ -259,34 +259,36 @@ else_clause: ELSE block      { $$ = 2; }
            | ELSE if_stmt    { $$ = $2; }
            ;
    
-stmt_list: seq_p                           { $$ = 0; }
-         | seq_b                           { $$ = $1; }
+stmt_list: stmts_end_line                           { $$ = 0; }
+         | stmts_end_braced                           { $$ = $1; }
          ;
 
-// список, у которого последний оператор обычный
-seq_p: plain_stmt                          { $$ = 0; }
-     | stmt_list terms plain_stmt          { $$ = 0; }
-     | seq_b plain_stmt                    { $$ = 0; }
+// список, у которого последний оператор обычный (line_stmt)
+stmts_end_line: line_stmt                          { $$ = 0; }
+     | stmt_list terms line_stmt          { $$ = 0; }
+     | stmts_end_braced line_stmt                    { $$ = 0; }
      ;
 
-// список, у которого последний оператор заканчивается на }
-seq_b: brace_stmt                          { $$ = $1; }
+// список, у которого последний оператор заканчивается на } (brace_stmt)
+stmts_end_braced: brace_stmt                          { $$ = $1; }
      | stmt_list terms brace_stmt          { $$ = $3; }
-     | seq_b brace_stmt                    { $$ = $2; }
+     | stmts_end_braced brace_stmt                    { $$ = $2; }
      | stmt_list NL else_clause            { if (!($1 & 1)) { yyerror("'else' without a matching 'if'"); YYERROR; } $$ = $3; }
      ;
 
 // один оператор (для DEFER и DO)
-stmt: plain_stmt                           { $$ = 0; }
+stmt: line_stmt                           { $$ = 0; }
     | brace_stmt                           { $$ = $1; }
     ;
 
+// заканчивается на }, разделитель не нужен
 brace_stmt: if_stmt                        { $$ = $1; }
           | for_brace_stmt                 { $$ = 0; }
           | switch_stmt                    { $$ = 0; }
           ;
 
-plain_stmt: simple_stmt                    { $$ = 0; }
+// после него нужна ; или перевод строки
+line_stmt: simple_stmt                    { $$ = 0; }
           | block                          { $$ = 0; }
           | for_do_stmt                    { $$ = 0; }
           | RETURN                         { $$ = 0; }
