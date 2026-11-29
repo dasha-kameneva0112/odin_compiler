@@ -251,22 +251,22 @@ stmt_list_opt: opt_terms
 /* "else" на новой строке: '}' NL else.
    Парсер, увидев ELSE после terms, смотрит НАЗАД: предыдущий оператор должен
    быть if без else ($1 == 1), иначе ошибка. Лексер ничего не подглядывает. */
-stmt_list: stmt                          { $$ = $1; }
-         | stmt_list terms stmt          { $$ = $3; }
-         | stmt_list NL else_clause   { if (!$1) { yyerror("'else' without a matching 'if'"); YYERROR; }
-                                           $$ = $3; }
-         ;
+stmt_list: stmt     { $$ = $1;}
+          | stmt_list terms stmt      { $$ = $3; }
+          | stmt_list stmt            { if (!($1 & 2)) { yyerror("missing statement separator"); YYERROR; } $$ = $2; }
+          | stmt_list NL else_clause  { if (!($1 & 1)) { yyerror("'else' without a matching 'if'"); YYERROR; } $$ = $3; }
+          ;
 
-else_clause: ELSE block      { $$ = 0; }
+else_clause: ELSE block      { $$ = 2; }
            | ELSE if_stmt    { $$ = $2; }
            ;
              
 // Один оператор 
 stmt: simple_stmt                    { $$ = 0; }
-    | block                          { $$ = 0; }
+    | block                          { $$ = 2; }
     | if_stmt                        { $$ = $1; }
-    | for_stmt                       { $$ = 0; }
-    | switch_stmt                    { $$ = 0; }
+    | for_stmt                       { $$ = 2; }
+    | switch_stmt                    { $$ = 2; }
     | RETURN                         { $$ = 0; }
     | RETURN expr_list               { $$ = 0; }
     | DEFER stmt                     { $$ = 0; }
@@ -318,9 +318,9 @@ if_head: IF expr
        | IF simple_stmt ';' expr
        ;
 
-if_stmt: if_head nl_list_opt block                 { $$ = 1; }
-       | if_head nl_list_opt block ELSE block      { $$ = 0; }
-       | if_head nl_list_opt block ELSE if_stmt    { $$ = $5; }
+if_stmt: if_head nl_list_opt block               { $$ = 3; }
+       | if_head nl_list_opt block ELSE block    { $$ = 2; }
+       | if_head nl_list_opt block ELSE if_stmt  { $$ = $5; }
        ;
 
 // for { } 

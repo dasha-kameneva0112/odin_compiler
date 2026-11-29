@@ -2808,8 +2808,10 @@ int yylex(void)
     else if ((t == NL || t == ';') && header == 2 && paren == header_paren)
                                                 { header = 0; }
     else if (t == '{') {
-        if (header && paren == header_paren)    header = 0;        /* блок */
-        else if (prev_tok == ID || is_base_type(prev_tok))     t = LIT_LBRACE;    /* литерал */
+        if (header && paren == header_paren)    
+            header = 0;        /* блок */
+        else if (prev_tok == ID || is_base_type(prev_tok))     
+            t = LIT_LBRACE;    /* литерал */
     }
 
     prev_tok = t;
