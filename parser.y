@@ -21,7 +21,8 @@ void yyerror(const char *s);
 %define parse.error verbose
 %start program
 %type <int_val> expr    /* 1 = выражение может быть оператором (вызов, or_return...) */
-%type <int_val> stmt stmt_list if_stmt else_clause   /* 1 = это 'if' без else */
+%type <int_val> stmt plain_stmt brace_stmt stmt_list seq_p seq_b if_stmt else_clause
+   /* 1 = это 'if' без else */
 %type <int_val> expr_list simple_stmt
 
 // Ключевые слова языка  
@@ -252,32 +253,52 @@ stmt_list_opt: opt_terms
 /* "else" на новой строке: '}' NL else.
    Парсер, увидев ELSE после terms, смотрит НАЗАД: предыдущий оператор должен
    быть if без else ($1 == 1), иначе ошибка. Лексер ничего не подглядывает. */
-stmt_list: stmt     { $$ = $1;}
-          | stmt_list terms stmt      { $$ = $3; }
-          | stmt_list stmt            { if (!($1 & 2)) { yyerror("missing statement separator"); YYERROR; } $$ = $2; }
-          | stmt_list NL else_clause  { if (!($1 & 1)) { yyerror("'else' without a matching 'if'"); YYERROR; } $$ = $3; }
-          ;
+
 
 else_clause: ELSE block      { $$ = 2; }
            | ELSE if_stmt    { $$ = $2; }
            ;
-             
-// Один оператор 
-stmt: simple_stmt                    { $$ = $1; }
-    | block                          { $$ = 0; }
-    | if_stmt                        { $$ = $1; }
-    | for_stmt                       { $$ = 2; }
-    | switch_stmt                    { $$ = 2; }
-    | RETURN                         { $$ = 0; }
-    | RETURN expr_list               { $$ = 0; }
-    | DEFER stmt                     { $$ = 0; }
-    | USING expr                     { $$ = 0; }
-    | BREAK                          { $$ = 0; }
-    | CONTINUE                       { $$ = 0; }
-    | expr_list OP_DECL_TYPED nl_list_opt type_core    { $$ = 0; }
-    | expr_list OP_DECL_TYPED nl_list_opt PROC '(' param_list_opt ')' return_type opt_nl block   { $$ = 0; }
-    | expr_list OP_DECL_TYPED nl_list_opt PROC '{' id_list '}'   { $$ = 0; }
+   
+stmt_list: seq_p                           { $$ = 0; }
+         | seq_b                           { $$ = $1; }
+         ;
+
+// список, у которого последний оператор обычный
+seq_p: plain_stmt                          { $$ = 0; }
+     | stmt_list terms plain_stmt          { $$ = 0; }
+     | seq_b plain_stmt                    { $$ = 0; }
+     ;
+
+// список, у которого последний оператор заканчивается на }
+seq_b: brace_stmt                          { $$ = $1; }
+     | stmt_list terms brace_stmt          { $$ = $3; }
+     | seq_b brace_stmt                    { $$ = $2; }
+     | stmt_list NL else_clause            { if (!($1 & 1)) { yyerror("'else' without a matching 'if'"); YYERROR; } $$ = $3; }
+     ;
+
+// один оператор (для DEFER и DO)
+stmt: plain_stmt                           { $$ = 0; }
+    | brace_stmt                           { $$ = $1; }
     ;
+
+brace_stmt: if_stmt                        { $$ = $1; }
+          | for_brace_stmt                 { $$ = 0; }
+          | switch_stmt                    { $$ = 0; }
+          ;
+
+plain_stmt: simple_stmt                    { $$ = 0; }
+          | block                          { $$ = 0; }
+          | for_do_stmt                    { $$ = 0; }
+          | RETURN                         { $$ = 0; }
+          | RETURN expr_list               { $$ = 0; }
+          | DEFER stmt                     { $$ = 0; }
+          | USING expr                     { $$ = 0; }
+          | BREAK                          { $$ = 0; }
+          | CONTINUE                       { $$ = 0; }
+          | expr_list OP_DECL_TYPED nl_list_opt type_core    { $$ = 0; }
+          | expr_list OP_DECL_TYPED nl_list_opt PROC '(' param_list_opt ')' return_type opt_nl block   { $$ = 0; }
+          | expr_list OP_DECL_TYPED nl_list_opt PROC '{' id_list '}'   { $$ = 0; }
+          ;   
 
 // Простые операторы-выражения 
 //    x = 5   /   x, y = 1, 2
@@ -324,21 +345,17 @@ if_stmt: if_head nl_list_opt block               { $$ = 3; }
        | if_head nl_list_opt block ELSE if_stmt  { $$ = $5; }
        ;
 
-// for { } 
-//    for x < 10 { } 
-//    for x in arr { } 
-//    for k, v in m { }
-//    for i := 0; i < n; i += 1 { } 
-//    ... do stmt     
-for_stmt: FOR nl_list_opt block
-        | FOR expr nl_list_opt block
-        | FOR expr_list IN nl_list_opt expr nl_list_opt block
-        | FOR simple_stmt_opt ';' nl_list_opt  expr_opt ';' nl_list_opt simple_stmt nl_list_opt block
-        | FOR simple_stmt_opt ';' nl_list_opt  expr_opt ';' nl_list_opt block
-        | FOR expr DO stmt
-        | FOR expr_list IN nl_list_opt expr DO stmt
-        | FOR simple_stmt_opt ';' nl_list_opt  expr_opt ';' nl_list_opt simple_stmt_opt DO stmt
-        ;
+for_brace_stmt: FOR nl_list_opt block
+              | FOR expr nl_list_opt block
+              | FOR expr_list IN nl_list_opt expr nl_list_opt block
+              | FOR simple_stmt_opt ';' nl_list_opt expr_opt ';' nl_list_opt simple_stmt nl_list_opt block
+              | FOR simple_stmt_opt ';' nl_list_opt expr_opt ';' nl_list_opt block
+              ;
+
+for_do_stmt: FOR expr DO stmt
+           | FOR expr_list IN nl_list_opt expr DO stmt
+           | FOR simple_stmt_opt ';' nl_list_opt expr_opt ';' nl_list_opt simple_stmt_opt DO stmt
+           ;
 
 // switch x { } 
 //    switch { } 
