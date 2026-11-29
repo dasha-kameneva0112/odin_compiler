@@ -22,6 +22,7 @@ void yyerror(const char *s);
 %start program
 %type <int_val> expr    /* 1 = выражение может быть оператором (вызов, or_return...) */
 %type <int_val> stmt stmt_list if_stmt else_clause   /* 1 = это 'if' без else */
+%type <int_val> expr_list simple_stmt
 
 // Ключевые слова языка  
 %token AUTO_CAST BREAK CASE CAST
@@ -262,8 +263,8 @@ else_clause: ELSE block      { $$ = 2; }
            ;
              
 // Один оператор 
-stmt: simple_stmt                    { $$ = 0; }
-    | block                          { $$ = 2; }
+stmt: simple_stmt                    { $$ = $1; }
+    | block                          { $$ = 0; }
     | if_stmt                        { $$ = $1; }
     | for_stmt                       { $$ = 2; }
     | switch_stmt                    { $$ = 2; }
@@ -282,21 +283,21 @@ stmt: simple_stmt                    { $$ = 0; }
 //    x = 5   /   x, y = 1, 2
 //    x := 5    /    x: int    /    x: int = 5
 //    x: int : 5 (const)    /    x += 1   /    f()             
-simple_stmt: expr_list '=' nl_list_opt  expr_list
-           | expr_list OP_DECL_INFERRED nl_list_opt  expr_list
-           | expr_list OP_DECL_TYPED nl_list_opt expr_list
-           | expr_list ':' type_expr
-           | expr_list ':' type_expr '=' nl_list_opt init_list
-           | expr_list ':' type_expr ':' nl_list_opt expr_list
-           | expr OP_ADD_ASSIGN nl_list_opt expr      
-           | expr OP_SUB_ASSIGN nl_list_opt expr      
-           | expr OP_MUL_ASSIGN nl_list_opt expr      
-           | expr OP_DIV_ASSIGN nl_list_opt expr      
-           | expr OP_MOD_ASSIGN nl_list_opt expr      
-           | expr OP_MOD2_ASSIGN nl_list_opt expr     
-           | expr OP_LOG_AND_ASSIGN nl_list_opt expr  
-           | expr OP_LOG_OR_ASSIGN nl_list_opt expr   
-           | expr { if (!$1) { yyerror("Expression is not used"); YYERROR; } }
+simple_stmt: expr_list '=' nl_list_opt expr_list                 { $$ = $4 & 2; }
+           | expr_list OP_DECL_INFERRED nl_list_opt expr_list    { $$ = $4 & 2; }
+           | expr_list OP_DECL_TYPED nl_list_opt expr_list       { $$ = $4 & 2; }
+           | expr_list ':' type_expr                             { $$ = 0; }
+           | expr_list ':' type_expr '=' nl_list_opt init_list   { $$ = 0; }
+           | expr_list ':' type_expr ':' nl_list_opt expr_list   { $$ = $6 & 2; }
+           | expr OP_ADD_ASSIGN nl_list_opt expr                 { $$ = $4 & 2; }
+           | expr OP_SUB_ASSIGN nl_list_opt expr                 { $$ = $4 & 2; }
+           | expr OP_MUL_ASSIGN nl_list_opt expr                 { $$ = $4 & 2; }
+           | expr OP_DIV_ASSIGN nl_list_opt expr                 { $$ = $4 & 2; }
+           | expr OP_MOD_ASSIGN nl_list_opt expr                 { $$ = $4 & 2; }
+           | expr OP_MOD2_ASSIGN nl_list_opt expr                { $$ = $4 & 2; }
+           | expr OP_LOG_AND_ASSIGN nl_list_opt expr             { $$ = $4 & 2; }
+           | expr OP_LOG_OR_ASSIGN nl_list_opt expr              { $$ = $4 & 2; }
+           | expr { if (!($1 & 1)) { yyerror("Expression is not used"); YYERROR; } $$ = 0; }
            ;
 
 // Необязательный простой оператор 
@@ -384,9 +385,9 @@ operators:  '+' | '-' | '*' | '/' | '%' | OP_MOD2
      ;
 
 
-// Список выражений 
-expr_list: expr                  
-         | expr_list ',' nl_list_opt  expr 
+// Список выражений(передаём значение последнего выражения)
+expr_list: expr                                   { $$ = $1; }
+         | expr_list ',' nl_list_opt expr         { $$ = $4; }
          ;
 
 // Выражения 
@@ -452,11 +453,11 @@ expr: ID                               { $$ = 0; }
     | CAST '(' type_expr ')' expr %prec UNARY { $$ = 0; }
 
     /* литерал массива: [3]int{1, 2, 3}   []int{}   [dynamic]int{} */
-    | array_type LIT_LBRACE elem_list_opt '}'    { $$ = 0; }
+    | array_type LIT_LBRACE elem_list_opt '}'          { $$ = 2; }
 
     /* литерал структуры: Pair{x = 1, y = 2}   Pair{1, 2}   pkg.Pair{} */
-    | ID LIT_LBRACE lit_elem_list_opt '}'    { $$ = 0; }         
-    | expr '.' ID LIT_LBRACE lit_elem_list_opt '}'   { $$ = 0; }  
+    | ID LIT_LBRACE lit_elem_list_opt '}'              { $$ = 2; }         
+    | expr '.' ID LIT_LBRACE lit_elem_list_opt '}'     { $$ = 2; } 
     ;
 
 arg_list_opt: nl_list_opt                     
