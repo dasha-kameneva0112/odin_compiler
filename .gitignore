@@ -1,6 +1,7 @@
 # === Сгенерированное flex ===
 lex.yy.c
 lex.yy.h
+*.exe
 
 # === Сгенерированное bison ===
 parser.tab.c
