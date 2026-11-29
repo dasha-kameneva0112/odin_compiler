@@ -372,6 +372,18 @@ fall_tail: FALLTHROUGH opt_terms
          ;
 
 
+bracket_expr: expr
+            |  bracket_expr nl_list operators nl_list_opt expr
+            ;
+
+operators:  '+' | '-' | '*' | '/' | '%' | OP_MOD2
+     | OP_EQ | OP_NE | '<' | '>' | OP_LE | OP_GE
+     | OP_LOG_AND | OP_LOG_OR
+     | OP_RANGE | OP_RANGE_INCLUSIVE | OP_RANGE_EXCLUSIVE
+     | OR_ELSE
+     ;
+
+
 // Список выражений 
 expr_list: expr                  
          | expr_list ',' nl_list_opt  expr 
@@ -388,7 +400,7 @@ expr: ID                               { $$ = 0; }
     | NIL                              { $$ = 0; }
     | UNDEFINED                        { $$ = 0; }
     | BOOL_LIT                         { $$ = 0; }
-    | '(' nl_list_opt expr nl_list_opt ')'      { $$ = 0; }
+    | '(' nl_list_opt bracket_expr nl_list_opt ')'   { $$ = 0; }
 
 // унарные (приоритет UNARY) 
     | '+' nl_list_opt  expr %prec UNARY                { $$ = 0; }   
