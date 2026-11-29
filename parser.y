@@ -264,17 +264,9 @@ stmt_list: seq_p                           { $$ = 0; }
          ;
 
 // список, у которого последний оператор обычный
-seq_p: plain_stmt                          { $$ = $1 & 2; }
-     | stmt_list terms plain_stmt          { $$ = $3 & 2; }
-     | seq_b plain_stmt                    { $$ = $2 & 2; }
-     | seq_p plain_stmt
-        {
-            if (!($1 & 2)) {
-                yyerror("Expected separator after statement");
-                YYERROR;
-            }
-            $$ = $2 & 2;
-        }
+seq_p: plain_stmt                          { $$ = 0; }
+     | stmt_list terms plain_stmt          { $$ = 0; }
+     | seq_b plain_stmt                    { $$ = 0; }
      ;
 
 // список, у которого последний оператор заканчивается на }
@@ -294,7 +286,7 @@ brace_stmt: if_stmt                        { $$ = $1; }
           | switch_stmt                    { $$ = 0; }
           ;
 
-plain_stmt: simple_stmt                    { $$ = $1; }
+plain_stmt: simple_stmt                    { $$ = 0; }
           | block                          { $$ = 0; }
           | for_do_stmt                    { $$ = 0; }
           | RETURN                         { $$ = 0; }
@@ -468,7 +460,7 @@ expr: ID                               { $$ = 0; }
     | expr OR_RETURN                 { $$ = 1; }  
     | expr OR_BREAK                  { $$ = 1; } 
     | expr OR_CONTINUE               { $$ = 1; }
-    | ID '(' arg_list_opt ')'      { $$ = 1; }   
+    | expr '(' arg_list_opt ')'      { $$ = 1; }   
     | base_type '(' arg_list_opt ')' { $$ = 0; }   /* int(x), f64(x) — явное приведение */
     | expr '[' nl_list_opt  expr  nl_list_opt ']'       { $$ = 0; }      
     | expr '.' ID                     { $$ = 0; }       

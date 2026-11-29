@@ -2817,11 +2817,10 @@ static int starts_stmt_tok(int t)
 
 int yylex(void)
 {
-        int t;
+    int t;
     if (pending) {
         t = pending; pending = 0;
-        yylv
-        al = pending_val; yylloc = pending_loc;
+        yylval = pending_val; yylloc = pending_loc;
     } else {
         t = raw_lex();
         if (after_lit && starts_stmt_tok(t)) {
@@ -2846,7 +2845,7 @@ int yylex(void)
             t = LIT_LBRACE;    /* литерал */
     }
 
-    if (t == '{' || t == LIT_LBRACE) {
+      if (t == '{' || t == LIT_LBRACE) {
         if (bsp < 256) bstack[bsp++] = (t == LIT_LBRACE);
     } else if (t == '}') {
         if (bsp > 0 && bstack[--bsp]) after_lit = 1;
@@ -2855,3 +2854,4 @@ int yylex(void)
     prev_tok = t;
     return t;
 }
+
