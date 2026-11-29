@@ -1245,179 +1245,179 @@ YY_RULE_SETUP
 	YY_BREAK
 case 34:
 YY_RULE_SETUP
-#line 119 "lexer.l"
+#line 120 "lexer.l"
 { yylval.int_val = 1; return BOOL_LIT; }
 	YY_BREAK
 case 35:
 YY_RULE_SETUP
-#line 120 "lexer.l"
+#line 121 "lexer.l"
 { yylval.int_val = 0; return BOOL_LIT; }
 	YY_BREAK
 case 36:
 YY_RULE_SETUP
-#line 121 "lexer.l"
+#line 122 "lexer.l"
 { return NIL; }
 	YY_BREAK
 case 37:
 YY_RULE_SETUP
-#line 122 "lexer.l"
+#line 123 "lexer.l"
 { return UNDEFINED; }
 	YY_BREAK
 case 38:
 YY_RULE_SETUP
-#line 123 "lexer.l"
+#line 124 "lexer.l"
 { return '?'; }
 	YY_BREAK
 /* ключевые слова */
 case 39:
 YY_RULE_SETUP
-#line 126 "lexer.l"
+#line 128 "lexer.l"
 { return PACKAGE; }
 	YY_BREAK
 case 40:
 YY_RULE_SETUP
-#line 127 "lexer.l"
+#line 129 "lexer.l"
 { return IMPORT; }
 	YY_BREAK
 case 41:
 YY_RULE_SETUP
-#line 128 "lexer.l"
+#line 130 "lexer.l"
 { return PROC; }
 	YY_BREAK
 case 42:
 YY_RULE_SETUP
-#line 129 "lexer.l"
+#line 131 "lexer.l"
 { return RETURN; }
 	YY_BREAK
 case 43:
 YY_RULE_SETUP
-#line 130 "lexer.l"
+#line 132 "lexer.l"
 { return STRUCT; }
 	YY_BREAK
 case 44:
 YY_RULE_SETUP
-#line 131 "lexer.l"
+#line 133 "lexer.l"
 { return ENUM; }
 	YY_BREAK
 case 45:
 YY_RULE_SETUP
-#line 132 "lexer.l"
+#line 134 "lexer.l"
 { return USING; }
 	YY_BREAK
 case 46:
 YY_RULE_SETUP
-#line 133 "lexer.l"
+#line 135 "lexer.l"
 { return DEFER; }
 	YY_BREAK
 case 47:
 YY_RULE_SETUP
-#line 134 "lexer.l"
+#line 136 "lexer.l"
 { return DYNAMIC; }
 	YY_BREAK
 case 48:
 YY_RULE_SETUP
-#line 136 "lexer.l"
+#line 138 "lexer.l"
 { return IF; }
 	YY_BREAK
 case 49:
 YY_RULE_SETUP
-#line 137 "lexer.l"
+#line 139 "lexer.l"
 { return ELSE; }
 	YY_BREAK
 case 50:
 YY_RULE_SETUP
-#line 138 "lexer.l"
+#line 140 "lexer.l"
 { return FOR; }
 	YY_BREAK
 case 51:
 YY_RULE_SETUP
-#line 139 "lexer.l"
+#line 141 "lexer.l"
 { return DO; }
 	YY_BREAK
 case 52:
 YY_RULE_SETUP
-#line 140 "lexer.l"
+#line 142 "lexer.l"
 { return IN; }
 	YY_BREAK
 case 53:
 YY_RULE_SETUP
-#line 141 "lexer.l"
+#line 143 "lexer.l"
 { return SWITCH; }
 	YY_BREAK
 case 54:
 YY_RULE_SETUP
-#line 142 "lexer.l"
+#line 144 "lexer.l"
 { return CASE; }
 	YY_BREAK
 case 55:
 YY_RULE_SETUP
-#line 143 "lexer.l"
+#line 145 "lexer.l"
 { return FALLTHROUGH; }
 	YY_BREAK
 case 56:
 YY_RULE_SETUP
-#line 144 "lexer.l"
+#line 146 "lexer.l"
 { return BREAK; }
 	YY_BREAK
 case 57:
 YY_RULE_SETUP
-#line 145 "lexer.l"
+#line 147 "lexer.l"
 { return CONTINUE; }
 	YY_BREAK
 case 58:
 YY_RULE_SETUP
-#line 147 "lexer.l"
+#line 149 "lexer.l"
 { return AUTO_CAST; }
 	YY_BREAK
 case 59:
 YY_RULE_SETUP
-#line 148 "lexer.l"
+#line 150 "lexer.l"
 { return CAST; }
 	YY_BREAK
 case 60:
 YY_RULE_SETUP
-#line 149 "lexer.l"
+#line 151 "lexer.l"
 { return OR_BREAK; }
 	YY_BREAK
 case 61:
 YY_RULE_SETUP
-#line 150 "lexer.l"
+#line 152 "lexer.l"
 { return OR_CONTINUE; }
 	YY_BREAK
 case 62:
 YY_RULE_SETUP
-#line 151 "lexer.l"
+#line 153 "lexer.l"
 { return OR_ELSE; }
 	YY_BREAK
 case 63:
 YY_RULE_SETUP
-#line 152 "lexer.l"
+#line 154 "lexer.l"
 { return OR_RETURN; }
 	YY_BREAK
 /* числовые литералы */
 case 64:
 YY_RULE_SETUP
-#line 156 "lexer.l"
+#line 158 "lexer.l"
 { char c[128]; strip_us(yytext, c); yylval.int_val = strtoll(c+2, NULL, 2);  return INT_LIT; }
 	YY_BREAK
 case 65:
 YY_RULE_SETUP
-#line 157 "lexer.l"
+#line 159 "lexer.l"
 { char c[128]; strip_us(yytext, c); yylval.int_val = strtoll(c+2, NULL, 8);  return INT_LIT; }
 	YY_BREAK
 case 66:
 YY_RULE_SETUP
-#line 158 "lexer.l"
+#line 160 "lexer.l"
 { char c[128]; strip_us(yytext, c); yylval.int_val = strtoll(c+2, NULL, 12); return INT_LIT; }
 	YY_BREAK
 case 67:
 YY_RULE_SETUP
-#line 159 "lexer.l"
+#line 161 "lexer.l"
 { char c[128]; strip_us(yytext, c); yylval.int_val = strtoll(c+2, NULL, 16); return INT_LIT; }
 	YY_BREAK
 case 68:
 YY_RULE_SETUP
-#line 160 "lexer.l"
+#line 162 "lexer.l"
 { char c[128]; strip_us(yytext, c); yylval.int_val = strtoll(c+2, NULL, 10); return INT_LIT; }
 	YY_BREAK
 case 69:
@@ -1425,22 +1425,22 @@ case 69:
 (yy_c_buf_p) = yy_cp -= 2;
 YY_DO_BEFORE_ACTION; /* set up yytext again */
 YY_RULE_SETUP
-#line 161 "lexer.l"
+#line 163 "lexer.l"
 { char c[128]; strip_us(yytext, c); yylval.int_val = strtoll(c, NULL, 10); return INT_LIT; }   /* 0..<10: точка принадлежит диапазону */
 	YY_BREAK
 case 70:
 YY_RULE_SETUP
-#line 162 "lexer.l"
+#line 164 "lexer.l"
 { char c[128]; strip_us(yytext, c); yylval.int_val = strtoll(c, NULL, 10); return INT_LIT; }
 	YY_BREAK
 case 71:
 YY_RULE_SETUP
-#line 163 "lexer.l"
+#line 165 "lexer.l"
 { char c[128]; yylval.float_val = strtod(strip_us(yytext, c), NULL); return FLOAT_LIT; }
 	YY_BREAK
 case 72:
 YY_RULE_SETUP
-#line 164 "lexer.l"
+#line 166 "lexer.l"
 { char c[128]; 
                                     strip_us(yytext, c); 
                                     yylval.imag_val.unit  = c[strlen(c) - 1];      /* 'i', 'j' или 'k' */
@@ -1452,268 +1452,268 @@ YY_RULE_SETUP
 /* составное присваивание */
 case 73:
 YY_RULE_SETUP
-#line 174 "lexer.l"
+#line 176 "lexer.l"
 { return OP_LOG_AND_ASSIGN; }
 	YY_BREAK
 case 74:
 YY_RULE_SETUP
-#line 175 "lexer.l"
+#line 177 "lexer.l"
 { return OP_LOG_OR_ASSIGN; }
 	YY_BREAK
 case 75:
 YY_RULE_SETUP
-#line 176 "lexer.l"
+#line 178 "lexer.l"
 { return OP_ADD_ASSIGN; }
 	YY_BREAK
 case 76:
 YY_RULE_SETUP
-#line 177 "lexer.l"
+#line 179 "lexer.l"
 { return OP_SUB_ASSIGN; }
 	YY_BREAK
 case 77:
 YY_RULE_SETUP
-#line 178 "lexer.l"
+#line 180 "lexer.l"
 { return OP_MUL_ASSIGN; }
 	YY_BREAK
 case 78:
 YY_RULE_SETUP
-#line 179 "lexer.l"
+#line 181 "lexer.l"
 { return OP_DIV_ASSIGN; }
 	YY_BREAK
 case 79:
 YY_RULE_SETUP
-#line 180 "lexer.l"
+#line 182 "lexer.l"
 { return OP_MOD_ASSIGN; }
 	YY_BREAK
 case 80:
 YY_RULE_SETUP
-#line 181 "lexer.l"
+#line 183 "lexer.l"
 { return OP_MOD2_ASSIGN; }
 	YY_BREAK
 /* диапазоны (for i in 0..<n, case 1..=5) */
 case 81:
 YY_RULE_SETUP
-#line 184 "lexer.l"
+#line 187 "lexer.l"
 { return OP_RANGE_INCLUSIVE; }
 	YY_BREAK
 case 82:
 YY_RULE_SETUP
-#line 185 "lexer.l"
+#line 188 "lexer.l"
 { return OP_RANGE_EXCLUSIVE; }
 	YY_BREAK
 case 83:
 YY_RULE_SETUP
-#line 187 "lexer.l"
+#line 189 "lexer.l"
 { return OP_RANGE; }
 	YY_BREAK
 case 84:
 YY_RULE_SETUP
-#line 188 "lexer.l"
+#line 190 "lexer.l"
 { return OP_ARROW; }
 	YY_BREAK
 /* логические и сравнения */
 case 85:
 YY_RULE_SETUP
-#line 191 "lexer.l"
+#line 194 "lexer.l"
 { return OP_LOG_AND; }
 	YY_BREAK
 case 86:
 YY_RULE_SETUP
-#line 192 "lexer.l"
+#line 195 "lexer.l"
 { return OP_LOG_OR; }
 	YY_BREAK
 case 87:
 YY_RULE_SETUP
-#line 193 "lexer.l"
+#line 196 "lexer.l"
 { return OP_EQ; }
 	YY_BREAK
 case 88:
 YY_RULE_SETUP
-#line 194 "lexer.l"
+#line 197 "lexer.l"
 { return OP_NE; }
 	YY_BREAK
 case 89:
 YY_RULE_SETUP
-#line 195 "lexer.l"
+#line 198 "lexer.l"
 { return OP_LE; }
 	YY_BREAK
 case 90:
 YY_RULE_SETUP
-#line 196 "lexer.l"
+#line 199 "lexer.l"
 { return OP_GE; }
 	YY_BREAK
 case 91:
 YY_RULE_SETUP
-#line 197 "lexer.l"
+#line 200 "lexer.l"
 { return OP_MOD2; }
 	YY_BREAK
 /* объявления */
 case 92:
 YY_RULE_SETUP
-#line 200 "lexer.l"
+#line 204 "lexer.l"
 { return OP_DECL_TYPED; }
 	YY_BREAK
 case 93:
 YY_RULE_SETUP
-#line 201 "lexer.l"
+#line 205 "lexer.l"
 { return OP_DECL_INFERRED; }
 	YY_BREAK
 case 94:
 YY_RULE_SETUP
-#line 203 "lexer.l"
+#line 207 "lexer.l"
 { return '+'; }
 	YY_BREAK
 case 95:
 YY_RULE_SETUP
-#line 204 "lexer.l"
+#line 208 "lexer.l"
 { return '-'; }
 	YY_BREAK
 case 96:
 YY_RULE_SETUP
-#line 205 "lexer.l"
+#line 209 "lexer.l"
 { return '*'; }
 	YY_BREAK
 case 97:
 YY_RULE_SETUP
-#line 206 "lexer.l"
+#line 210 "lexer.l"
 { return '/'; }
 	YY_BREAK
 case 98:
 YY_RULE_SETUP
-#line 207 "lexer.l"
+#line 211 "lexer.l"
 { return '%'; }
 	YY_BREAK
 case 99:
 YY_RULE_SETUP
-#line 208 "lexer.l"
+#line 212 "lexer.l"
 { return '='; }
 	YY_BREAK
 case 100:
 YY_RULE_SETUP
-#line 209 "lexer.l"
+#line 213 "lexer.l"
 { return '!'; }
 	YY_BREAK
 case 101:
 YY_RULE_SETUP
-#line 210 "lexer.l"
+#line 214 "lexer.l"
 { return '<'; }
 	YY_BREAK
 case 102:
 YY_RULE_SETUP
-#line 211 "lexer.l"
+#line 215 "lexer.l"
 { return '>'; }
 	YY_BREAK
 case 103:
 YY_RULE_SETUP
-#line 212 "lexer.l"
+#line 216 "lexer.l"
 { return '('; }
 	YY_BREAK
 case 104:
 YY_RULE_SETUP
-#line 213 "lexer.l"
+#line 217 "lexer.l"
 { return ')'; }
 	YY_BREAK
 case 105:
 YY_RULE_SETUP
-#line 214 "lexer.l"
+#line 218 "lexer.l"
 { return '['; }
 	YY_BREAK
 case 106:
 YY_RULE_SETUP
-#line 215 "lexer.l"
+#line 219 "lexer.l"
 { return ']'; }
 	YY_BREAK
 case 107:
 YY_RULE_SETUP
-#line 216 "lexer.l"
+#line 220 "lexer.l"
 { return '{'; }
 	YY_BREAK
 case 108:
 YY_RULE_SETUP
-#line 217 "lexer.l"
+#line 221 "lexer.l"
 { return '}'; }
 	YY_BREAK
 case 109:
 YY_RULE_SETUP
-#line 218 "lexer.l"
+#line 222 "lexer.l"
 { return ','; }
 	YY_BREAK
 case 110:
 YY_RULE_SETUP
-#line 219 "lexer.l"
+#line 223 "lexer.l"
 { return ';'; }
 	YY_BREAK
 case 111:
 YY_RULE_SETUP
-#line 220 "lexer.l"
+#line 224 "lexer.l"
 { return '.'; }
 	YY_BREAK
 case 112:
 YY_RULE_SETUP
-#line 221 "lexer.l"
+#line 225 "lexer.l"
 { return ':'; } 
 	YY_BREAK
 case 113:
 YY_RULE_SETUP
-#line 223 "lexer.l"
+#line 227 "lexer.l"
 { return BOOL; }
 	YY_BREAK
 case 114:
 YY_RULE_SETUP
-#line 224 "lexer.l"
+#line 228 "lexer.l"
 { return INT; }
 	YY_BREAK
 case 115:
 YY_RULE_SETUP
-#line 225 "lexer.l"
+#line 229 "lexer.l"
 { return F32; }
 	YY_BREAK
 case 116:
 YY_RULE_SETUP
-#line 226 "lexer.l"
+#line 230 "lexer.l"
 { return F64; }
 	YY_BREAK
 case 117:
 YY_RULE_SETUP
-#line 227 "lexer.l"
+#line 231 "lexer.l"
 { return STRING; }
 	YY_BREAK
 case 118:
 YY_RULE_SETUP
-#line 228 "lexer.l"
+#line 232 "lexer.l"
 { return RUNE; }
 	YY_BREAK
 /* идентификаторы и пробелы */
 case 119:
 YY_RULE_SETUP
-#line 231 "lexer.l"
+#line 236 "lexer.l"
 { yylval.str_val = strdup(yytext); return ID; }
 	YY_BREAK
 case 120:
 YY_RULE_SETUP
-#line 232 "lexer.l"
+#line 237 "lexer.l"
 { /* пропускаем пробелы */ }
 	YY_BREAK
 case 121:
 /* rule 121 can match eol */
 YY_RULE_SETUP
-#line 233 "lexer.l"
+#line 238 "lexer.l"
 { return NL; }
 	YY_BREAK
 case 122:
 /* rule 122 can match eol */
 YY_RULE_SETUP
-#line 234 "lexer.l"
+#line 239 "lexer.l"
 { /* \ поглощает перевод строки */ }
 	YY_BREAK
 case 123:
 YY_RULE_SETUP
-#line 235 "lexer.l"
+#line 240 "lexer.l"
 { fprintf(stderr, "Lex error: unknown symbol '%s' at %d:%d\n", yytext, yylloc.first_line, yylloc.first_column); return LEX_ERROR; }
 	YY_BREAK
 case 124:
 YY_RULE_SETUP
-#line 237 "lexer.l"
+#line 242 "lexer.l"
 ECHO;
 	YY_BREAK
 #line 1719 "lex.yy.c"
@@ -2722,7 +2722,7 @@ void yyfree (void * ptr )
 
 #define YYTABLES_NAME "yytables"
 
-#line 237 "lexer.l"
+#line 242 "lexer.l"
 
 
 char *strip_us(const char *src, char *dest) {
@@ -2787,7 +2787,12 @@ do (for x do if ...);
 static int stmt_start(int t)
 {
     return t == 0 || t == NL || t == ';' || t == '{' || t == '}'
-        || t == ELSE || t == DO || t == ':';
+        || t == ELSE || t == DO || t == ':' || t == DEFER;
+}
+
+static int is_base_type(int t)
+{
+    return t == BOOL || t == INT || t == F32 || t == F64 || t == STRING || t == RUNE;
 }
 
 int yylex(void)
@@ -2804,7 +2809,7 @@ int yylex(void)
                                                 { header = 0; }
     else if (t == '{') {
         if (header && paren == header_paren)    header = 0;        /* блок */
-        else if (prev_tok == ID)                t = LIT_LBRACE;    /* литерал */
+        else if (prev_tok == ID || is_base_type(prev_tok))     t = LIT_LBRACE;    /* литерал */
     }
 
     prev_tok = t;

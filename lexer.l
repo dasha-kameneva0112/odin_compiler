@@ -115,11 +115,13 @@ ESC_UNICODE32 \\U{HEX_DIGIT}{8}
 <ST_RAW_STRING><<EOF>>              { fprintf(stderr, "Lex error: unclosed raw string\n");  BEGIN(INITIAL); return LEX_ERROR; }
 <ST_RAW_STRING>`                    { BEGIN(INITIAL); yylval.str_val = strdup(string); return RAW_STRING_LIT; }
 
+
 "true"                    { yylval.int_val = 1; return BOOL_LIT; }
 "false"                   { yylval.int_val = 0; return BOOL_LIT; }
 "nil"                     { return NIL; }
 "---"                     { return UNDEFINED; }
 "?"                       { return '?'; }
+
 
     /* ключевые слова */
 "package"                 { return PACKAGE; }
@@ -179,12 +181,13 @@ ESC_UNICODE32 \\U{HEX_DIGIT}{8}
 "%="        { return OP_MOD_ASSIGN; }
 "%%="       { return OP_MOD2_ASSIGN; }
 
+
     /* диапазоны (for i in 0..<n, case 1..=5) */
 "..="       { return OP_RANGE_INCLUSIVE; }
 "..<"       { return OP_RANGE_EXCLUSIVE; }
-
 ".."        { return OP_RANGE; }
 "->"        { return OP_ARROW; }
+
 
     /* логические и сравнения */
 "&&"        { return OP_LOG_AND; }
@@ -194,6 +197,7 @@ ESC_UNICODE32 \\U{HEX_DIGIT}{8}
 "<="        { return OP_LE; }
 ">="        { return OP_GE; }
 "%%"        { return OP_MOD2; }
+
 
     /* объявления */
 "::"        { return OP_DECL_TYPED; }
@@ -225,6 +229,7 @@ ESC_UNICODE32 \\U{HEX_DIGIT}{8}
 "f64"             { return F64; }
 "string"          { return STRING; }
 "rune"            { return RUNE; }
+
 
     /* идентификаторы и пробелы */
 ({LETTER}|_)({LETTER}|{DIGIT}|_)*   { yylval.str_val = strdup(yytext); return ID; }
@@ -297,7 +302,12 @@ do (for x do if ...);
 static int stmt_start(int t)
 {
     return t == 0 || t == NL || t == ';' || t == '{' || t == '}'
-        || t == ELSE || t == DO || t == ':';
+        || t == ELSE || t == DO || t == ':' || t == DEFER;
+}
+
+static int is_base_type(int t)
+{
+    return t == BOOL || t == INT || t == F32 || t == F64 || t == STRING || t == RUNE;
 }
 
 int yylex(void)
@@ -313,8 +323,10 @@ int yylex(void)
     else if ((t == NL || t == ';') && header == 2 && paren == header_paren)
                                                 { header = 0; }
     else if (t == '{') {
-        if (header && paren == header_paren)    header = 0;        /* блок */
-        else if (prev_tok == ID)                t = LIT_LBRACE;    /* литерал */
+        if (header && paren == header_paren)    
+            header = 0;        /* блок */
+        else if (prev_tok == ID || is_base_type(prev_tok))     
+            t = LIT_LBRACE;    /* литерал */
     }
 
     prev_tok = t;

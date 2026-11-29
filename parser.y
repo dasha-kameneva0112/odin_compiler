@@ -21,7 +21,7 @@ void yyerror(const char *s);
 %define parse.error verbose
 %start program
 %type <int_val> expr    /* 1 = выражение может быть оператором (вызов, or_return...) */
-
+%type <int_val> stmt stmt_list if_stmt else_clause   /* 1 = это 'if' без else */
 
 // Ключевые слова языка  
 %token AUTO_CAST BREAK CASE CAST
@@ -53,8 +53,7 @@ void yyerror(const char *s);
 
 
 // Приоритеты и ассоциативность  
-%right '?' IF 
-%left OR_ELSE
+%right '?' IF OR_ELSE
 %left OP_RANGE OP_RANGE_INCLUSIVE OP_RANGE_EXCLUSIVE
 %left OP_LOG_OR
 %left OP_LOG_AND
@@ -79,15 +78,19 @@ opt_terms: %empty
          | terms
          ;
 
-
 // перевод строки \n
 nl_list: NL
        | nl_list NL
        ;
 
+opt_nl: %empty
+      | NL
+      ;
+
 nl_list_opt:%empty
            | nl_list
            ;
+
 
 // Верхний уровень (программа) 
 //  package main
@@ -96,7 +99,6 @@ nl_list_opt:%empty
 program: nl_list_opt package_clause opt_terms
        | nl_list_opt package_clause terms top_list opt_terms
        ;
-
 
 package_clause: PACKAGE ID 
               ;
@@ -108,7 +110,6 @@ top_list: top_item
 top_item: import_decl
         | base_decl
         ;
-
 
 // import fmt "core:fmt"   /    import "core:fmt"
 import_decl: IMPORT STRING_LIT 
@@ -125,8 +126,8 @@ base_decl: var_decl
      add  :: proc(a: int, b: int) -> int { }
      divm :: proc(a, b: int) -> (int, int) { }
      foo  :: proc { foo_int, foo_str }          (группа перегрузок)   */    
-proc_decl: id_list OP_DECL_TYPED PROC '(' param_list_opt ')' return_type block
-         | id_list OP_DECL_TYPED PROC '{' id_list '}'
+proc_decl: id_list OP_DECL_TYPED nl_list_opt PROC '(' param_list_opt ')' return_type opt_nl block
+         | id_list OP_DECL_TYPED nl_list_opt PROC '{' id_list '}'
          ;
 
 // Список пораметров  
@@ -162,18 +163,15 @@ return_type_list: type_expr
 //  x: int = 5   x: int   x := 5   x, y := 1, 2   MAX: int : 100  a: [3]int = {1, 2, 3}
 var_decl: id_list ':' type_expr '=' nl_list_opt init_list 
         | id_list ':' type_expr
-        | id_list OP_DECL_INFERRED nl_list_opt expr_list  // ":="
+        | id_list OP_DECL_INFERRED nl_list_opt expr_list  
         ;
 
 // Константа 
-//   MAX   :: 100
-//   NAME  :: "hello"
-//   MyMyInt :: MyInt
-//   MAX: int : 100   
-//   C, D, E: f32 : 1.0, 2.0, 3.0
-//   A, B :: 10, 20                
-const_decl: id_list OP_DECL_TYPED  nl_list_opt expr_list   //"::" 
-          | id_list OP_DECL_TYPED type_core
+//   MAX   :: 100   /   NAME  :: "hello"
+//   MyMyInt :: MyInt   /   MAX: int : 100   
+//   C, D, E: f32 : 1.0, 2.0, 3.0   /   A, B :: 10, 20                
+const_decl: id_list OP_DECL_TYPED  nl_list_opt expr_list   
+          | id_list OP_DECL_TYPED nl_list_opt type_core
           | id_list  ':' type_expr ':' nl_list_opt expr_list
           ;
 
@@ -250,50 +248,54 @@ stmt_list_opt: opt_terms
              | opt_terms stmt_list opt_terms
              ;
 
-stmt_list: stmt
-         | stmt_list terms stmt 
+/* "else" на новой строке: '}' NL else.
+   Парсер, увидев ELSE после terms, смотрит НАЗАД: предыдущий оператор должен
+   быть if без else ($1 == 1), иначе ошибка. Лексер ничего не подглядывает. */
+stmt_list: stmt                          { $$ = $1; }
+         | stmt_list terms stmt          { $$ = $3; }
+         | stmt_list NL else_clause   { if (!$1) { yyerror("'else' without a matching 'if'"); YYERROR; }
+                                           $$ = $3; }
          ;
+
+else_clause: ELSE block      { $$ = 0; }
+           | ELSE if_stmt    { $$ = $2; }
+           ;
              
 // Один оператор 
-stmt: simple_stmt 
-    | block
-    | if_stmt
-    | for_stmt
-    | switch_stmt
-    | RETURN
-    | RETURN expr_list
-    | DEFER stmt
-    | USING expr
-    | BREAK
-    | CONTINUE
-    | expr_list OP_DECL_TYPED type_core                                      /* локальный struct/enum */
-    | expr_list OP_DECL_TYPED PROC '(' param_list_opt ')' return_type block    /* локальная процедура   */
-    | expr_list OP_DECL_TYPED PROC '{' id_list '}'     
+stmt: simple_stmt                    { $$ = 0; }
+    | block                          { $$ = 0; }
+    | if_stmt                        { $$ = $1; }
+    | for_stmt                       { $$ = 0; }
+    | switch_stmt                    { $$ = 0; }
+    | RETURN                         { $$ = 0; }
+    | RETURN expr_list               { $$ = 0; }
+    | DEFER stmt                     { $$ = 0; }
+    | USING expr                     { $$ = 0; }
+    | BREAK                          { $$ = 0; }
+    | CONTINUE                       { $$ = 0; }
+    | expr_list OP_DECL_TYPED nl_list_opt type_core    { $$ = 0; }
+    | expr_list OP_DECL_TYPED nl_list_opt PROC '(' param_list_opt ')' return_type opt_nl block   { $$ = 0; }
+    | expr_list OP_DECL_TYPED nl_list_opt PROC '{' id_list '}'   { $$ = 0; }
     ;
 
 // Простые операторы-выражения 
-//    x = 5, 
-//    x, y = 1, 2, 
-//    x := 5, 
-//    x: int, 
-//    x: int = 5,
-//    x: int : 5 (const), 
-//    x += 1, 
-//    f()             
+//    x = 5   /   x, y = 1, 2
+//    x := 5    /    x: int    /    x: int = 5
+//    x: int : 5 (const)    /    x += 1   /    f()             
 simple_stmt: expr_list '=' nl_list_opt  expr_list
            | expr_list OP_DECL_INFERRED nl_list_opt  expr_list
            | expr_list OP_DECL_TYPED nl_list_opt expr_list
            | expr_list ':' type_expr
            | expr_list ':' type_expr '=' nl_list_opt init_list
            | expr_list ':' type_expr ':' nl_list_opt expr_list
-           | expr OP_ADD_ASSIGN nl_list_opt expr      /* += */
-           | expr OP_SUB_ASSIGN nl_list_opt expr      /* -= */
-           | expr OP_MUL_ASSIGN nl_list_opt expr      /* *= */
-           | expr OP_DIV_ASSIGN nl_list_opt expr      /* /= */
-           | expr OP_MOD_ASSIGN nl_list_opt expr      /* %= */
-           | expr OP_MOD2_ASSIGN nl_list_opt expr     /* %%= */
-           | expr OP_LOG_AND_ASSIGN nl_list_opt expr  /* &&= */
-           | expr OP_LOG_OR_ASSIGN nl_list_opt expr   /* ||= */
+           | expr OP_ADD_ASSIGN nl_list_opt expr      
+           | expr OP_SUB_ASSIGN nl_list_opt expr      
+           | expr OP_MUL_ASSIGN nl_list_opt expr      
+           | expr OP_DIV_ASSIGN nl_list_opt expr      
+           | expr OP_MOD_ASSIGN nl_list_opt expr      
+           | expr OP_MOD2_ASSIGN nl_list_opt expr     
+           | expr OP_LOG_AND_ASSIGN nl_list_opt expr  
+           | expr OP_LOG_OR_ASSIGN nl_list_opt expr   
            | expr { if (!$1) { yyerror("Expression is not used"); YYERROR; } }
            ;
 
@@ -312,12 +314,13 @@ expr_opt: %empty
 //    if x > 0 { } else { } 
 //    if x > 0 { } else if y > 0 { } else { }
 //    if x := f(); x > 0 { }      
-if_stmt: IF expr nl_list_opt block
-       | IF expr nl_list_opt block ELSE block
-       | IF expr nl_list_opt block ELSE if_stmt
-       | IF simple_stmt ';' expr block
-       | IF simple_stmt ';' expr block ELSE block
-       | IF simple_stmt ';' expr block ELSE if_stmt
+if_head: IF expr
+       | IF simple_stmt ';' expr
+       ;
+
+if_stmt: if_head nl_list_opt block                 { $$ = 1; }
+       | if_head nl_list_opt block ELSE block      { $$ = 0; }
+       | if_head nl_list_opt block ELSE if_stmt    { $$ = $5; }
        ;
 
 // for { } 
@@ -329,7 +332,8 @@ if_stmt: IF expr nl_list_opt block
 for_stmt: FOR nl_list_opt block
         | FOR expr nl_list_opt block
         | FOR expr_list IN nl_list_opt expr nl_list_opt block
-        | FOR simple_stmt_opt ';' nl_list_opt  expr_opt ';' nl_list_opt simple_stmt_opt nl_list_opt block
+        | FOR simple_stmt_opt ';' nl_list_opt  expr_opt ';' nl_list_opt simple_stmt nl_list_opt block
+        | FOR simple_stmt_opt ';' nl_list_opt  expr_opt ';' nl_list_opt block
         | FOR expr DO stmt
         | FOR expr_list IN nl_list_opt expr DO stmt
         | FOR simple_stmt_opt ';' nl_list_opt  expr_opt ';' nl_list_opt simple_stmt_opt DO stmt
@@ -358,7 +362,6 @@ case_clause: CASE expr_list ':' case_body
            | CASE ':' case_body
            ;
 
-
 // switvh (x) { case 1: if (1) { fallthrough} fjskjflsj case 2: kfsj 
 case_body: stmt_list_opt
          | opt_terms fall_tail
@@ -385,12 +388,12 @@ expr: ID                               { $$ = 0; }
     | NIL                              { $$ = 0; }
     | UNDEFINED                        { $$ = 0; }
     | BOOL_LIT                         { $$ = 0; }
-    | '(' nl_list_opt expr nl_list_opt ')'                     { $$ = 0; }
+    | '(' nl_list_opt expr nl_list_opt ')'      { $$ = 0; }
 
 // унарные (приоритет UNARY) 
-    | '+' nl_list_opt  expr %prec UNARY      { $$ = 0; }   
-    | '-' nl_list_opt  expr %prec UNARY      { $$ = 0; }        
-    | '!'  nl_list_opt  expr %prec UNARY     { $$ = 0; }         
+    | '+' nl_list_opt  expr %prec UNARY                { $$ = 0; }   
+    | '-' nl_list_opt  expr %prec UNARY                { $$ = 0; }        
+    | '!'  nl_list_opt  expr %prec UNARY               { $$ = 0; }         
     |AUTO_CAST  nl_list_opt  expr %prec UNARY          { $$ = 0; }
 
 // бинарные: логика 
@@ -420,8 +423,8 @@ expr: ID                               { $$ = 0; }
     | expr OP_RANGE_EXCLUSIVE nl_list_opt expr    { $$ = 0; } 
 
 // тернарные формы 
-    | expr '?' expr ':' expr  %prec '?' { $$ = 0; }
-    | expr IF expr ELSE expr %prec IF  { $$ = 0; }
+    | expr '?' expr ':' nl_list_opt expr  %prec '?' { $$ = 0; }
+    | expr IF nl_list_opt expr ELSE nl_list_opt expr %prec IF  { $$ = 0; }
 
 // постфиксные 
     | expr OR_RETURN                 { $$ = 1; }  
@@ -437,7 +440,7 @@ expr: ID                               { $$ = 0; }
     | CAST '(' type_expr ')' expr %prec UNARY { $$ = 0; }
 
     /* литерал массива: [3]int{1, 2, 3}   []int{}   [dynamic]int{} */
-    | array_type '{' elem_list_opt '}'{ $$ = 0; }
+    | array_type LIT_LBRACE elem_list_opt '}'    { $$ = 0; }
 
     /* литерал структуры: Pair{x = 1, y = 2}   Pair{1, 2}   pkg.Pair{} */
     | ID LIT_LBRACE lit_elem_list_opt '}'    { $$ = 0; }         
@@ -485,11 +488,21 @@ void yyerror(const char *s) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 2) { fprintf(stderr, "Usage: %s <file>\n", argv[0]); return 1; }
+    if (argc < 2) { 
+        fprintf(stderr, "Usage: %s <file>\n", argv[0]); 
+        return 1; 
+    }
+
     yyin = fopen(argv[1], "r");
-    if (!yyin) { perror(argv[1]); return 1; }
+    if (!yyin) { 
+        perror(argv[1]); 
+        return 1; 
+    }
+
     int r = yyparse();
     fclose(yyin);
-    if (r == 0) printf("Good\n");
+    if (r == 0) 
+        printf("Good\n");
+
     return r;
 }
