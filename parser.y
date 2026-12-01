@@ -20,9 +20,8 @@ void yyerror(const char *s);
 %locations
 %define parse.error verbose
 %start program
-%type <int_val> expr    /* 1 = выражение может быть оператором (вызов, or_return...) */
-%type <int_val> stmt line_stmt brace_stmt stmt_list stmts_end_line stmts_end_braced if_stmt else_clause
-   /* 1 = это 'if' без else */
+%type <int_val> expr                      /* 1 = выражение может быть оператором (вызов, or_return...) */
+%type <int_val> stmt line_stmt brace_stmt stmt_list stmts_end_line stmts_end_braced if_stmt else_clause    /* 1 = это 'if' без else */
 %type <int_val> expr_list simple_stmt
 
 // Ключевые слова языка  
@@ -39,18 +38,18 @@ void yyerror(const char *s);
 %token <str_val>   ID STRING_LIT RAW_STRING_LIT 
 %token <imag_val>  IMAGINARY_LIT
 %token <rune_val>  RUNE_LIT
-%token NIL UNDEFINED
+%token NIL UNDEFINED      //отсутствия значения;   неопределённое значение
 
-%token OP_ADD_ASSIGN OP_SUB_ASSIGN OP_MUL_ASSIGN OP_DIV_ASSIGN
-%token OP_MOD_ASSIGN OP_MOD2_ASSIGN 
-%token OP_LOG_AND_ASSIGN OP_LOG_OR_ASSIGN
-%token OP_LOG_AND OP_LOG_OR 
-%token OP_EQ OP_NE OP_LE OP_GE
-%token OP_EXPAND OP_RANGE OP_RANGE_INCLUSIVE OP_RANGE_EXCLUSIVE
-%token OP_ARROW OP_DECL_TYPED OP_DECL_INFERRED OP_MOD2
+%token OP_ADD_ASSIGN OP_SUB_ASSIGN OP_MUL_ASSIGN OP_DIV_ASSIGN   // +=   -=  *=  /=
+%token OP_MOD_ASSIGN OP_MOD2_ASSIGN        // %=   %%=
+%token OP_LOG_AND_ASSIGN OP_LOG_OR_ASSIGN       // &&=   ||=
+%token OP_LOG_AND OP_LOG_OR            // &&    ||
+%token OP_EQ OP_NE OP_LE OP_GE       // ==   !=   <=   >=
+%token OP_EXPAND OP_RANGE OP_RANGE_INCLUSIVE OP_RANGE_EXCLUSIVE   // expand  ..   ..=    ..<
+%token OP_ARROW OP_DECL_TYPED OP_DECL_INFERRED OP_MOD2      // ->    ::    :=     %% 
 
-%token LEX_ERROR
-%token NL
+%token LEX_ERROR     
+%token NL                // перевод строки \n
 %token LIT_LBRACE                /* { составного литерала Pair{...} (отличаем от { блока в лексере) */
 
 
@@ -63,7 +62,7 @@ void yyerror(const char *s);
 %left '+' '-' 
 %left '*' '/' '%' OP_MOD2 
 %precedence UNARY
-%precedence '(' '[' '.' OR_RETURN OR_BREAK OR_CONTINUE   // ??????????  
+%precedence '(' '[' '.' OR_RETURN OR_BREAK OR_CONTINUE  
 
 %%
 // общий разделитель операторов
@@ -132,7 +131,7 @@ proc_decl: id_list OP_DECL_TYPED nl_list_opt PROC '(' param_list_opt ')' return_
          | id_list OP_DECL_TYPED nl_list_opt PROC '{' id_list '}'
          ;
 
-// Список пораметров  
+// Опциональный список параметров  
 param_list_opt: nl_list_opt             
               | nl_list_opt param_list ',' nl_list_opt
               | nl_list_opt param_list nl_list_opt
