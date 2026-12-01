@@ -288,7 +288,7 @@ brace_stmt: if_stmt                        { $$ = $1; }
           | block                          { $$ = 0; }
           ;
 
-plain_stmt: simple_stmt                    { $$ = 0; }
+line_stmt : simple_stmt                    { $$ = 0; }
           | for_do_stmt                    { $$ = 0; }
           | RETURN                         { $$ = 0; }
           | RETURN expr_list               { $$ = 0; }
