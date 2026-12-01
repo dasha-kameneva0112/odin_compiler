@@ -2795,40 +2795,9 @@ static int is_base_type(int t)
     return t == BOOL || t == INT || t == F32 || t == F64 || t == STRING || t == RUNE;
 }
 
-static int bstack[256];     // стек фигурных скобок: 1 = литерал, 0 = блок
-static int bsp = 0;
-static int after_lit = 0;   // только что закрылась } литерала
-
-static int pending = 0;     // токен, отложенный из-за вставленного ';'
-static YYSTYPE pending_val;
-static YYLTYPE pending_loc;
-
-static int starts_stmt_tok(int t)
-{
-    switch (t) {
-    case ID: case INT_LIT: case FLOAT_LIT: case STRING_LIT: case RAW_STRING_LIT:
-    case RUNE_LIT: case IMAGINARY_LIT: case BOOL_LIT: case NIL: case UNDEFINED:
-    case RETURN: case DEFER: case BREAK: case CONTINUE:
-    case FOR: case SWITCH: case USING: case CAST: case AUTO_CAST:
-        return 1;
-    }
-    return 0;
-}
-
 int yylex(void)
 {
-    int t;
-    if (pending) {
-        t = pending; pending = 0;
-        yylval = pending_val; yylloc = pending_loc;
-    } else {
-        t = raw_lex();
-        if (after_lit && starts_stmt_tok(t)) {
-            pending = t; pending_val = yylval; pending_loc = yylloc;
-            t = ';';
-        }
-    }
-    after_lit = 0;
+    int t = raw_lex();
 
     if (t == IF && stmt_start(prev_tok))        { header = 1; header_paren = paren; }
     else if (t == FOR || t == SWITCH)           { header = 1; header_paren = paren; }
@@ -2839,19 +2808,12 @@ int yylex(void)
     else if ((t == NL || t == ';') && header == 2 && paren == header_paren)
                                                 { header = 0; }
     else if (t == '{') {
-        if (header && paren == header_paren)    
-            header = 0;        /* блок */
-        else if (prev_tok == ID || is_base_type(prev_tok))     
-            t = LIT_LBRACE;    /* литерал */
-    }
-
-      if (t == '{' || t == LIT_LBRACE) {
-        if (bsp < 256) bstack[bsp++] = (t == LIT_LBRACE);
-    } else if (t == '}') {
-        if (bsp > 0 && bstack[--bsp]) after_lit = 1;
+        if (header && paren == header_paren)
+            header = 0;                                          /* блок */
+        else if (prev_tok == ID || is_base_type(prev_tok))
+            t = LIT_LBRACE;                                      /* литерал */
     }
 
     prev_tok = t;
     return t;
 }
-

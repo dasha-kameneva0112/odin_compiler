@@ -284,10 +284,10 @@ stmt: plain_stmt                           { $$ = 0; }
 brace_stmt: if_stmt                        { $$ = $1; }
           | for_brace_stmt                 { $$ = 0; }
           | switch_stmt                    { $$ = 0; }
+          | block                          { $$ = 0; }
           ;
 
 plain_stmt: simple_stmt                    { $$ = 0; }
-          | block                          { $$ = 0; }
           | for_do_stmt                    { $$ = 0; }
           | RETURN                         { $$ = 0; }
           | RETURN expr_list               { $$ = 0; }
