@@ -146,7 +146,7 @@ param: id_list ':' type_expr
 
 // Список имен                       
 id_list: ID                  
-       | id_list ',' ID          
+       | id_list ',' nl_list_opt ID          
        ;
        
 // Тип возвращаемого значения 
@@ -205,7 +205,7 @@ base_type: BOOL
 
 /* правая часть инициализации: выражения или {a, b, c} */
 init_list: init_item
-         | init_list ',' init_item
+         | init_list ',' nl_list_opt init_item
          ;
 
 init_item: expr
@@ -337,7 +337,7 @@ expr_opt: %empty
 //    if x > 0 { } else if y > 0 { } else { }
 //    if x := f(); x > 0 { }      
 if_head: IF expr
-       | IF simple_stmt ';' expr
+       | IF simple_stmt ';' nl_list_opt expr
        ;
 
 if_stmt: if_head nl_list_opt block               { $$ = 3; }
@@ -363,12 +363,12 @@ for_do_stmt: FOR expr DO stmt
 //    switch y := f(); { }    */
 switch_stmt: SWITCH switch_body
            | SWITCH expr nl_list_opt switch_body
-           | SWITCH simple_stmt ';' expr switch_body
-           | SWITCH simple_stmt ';' switch_body
+           | SWITCH simple_stmt ';' nl_list_opt expr switch_body
+           | SWITCH simple_stmt ';' nl_list_opt switch_body
            ;
 
 // Тело оператора switch 
-switch_body: '{' nl_list_opt case_list '}'
+switch_body:  '{' nl_list_opt case_list '}'
            ;
 
 // Список ветвей case 
