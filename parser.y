@@ -29,7 +29,6 @@ void yyerror(const char *s);
 %token CONTINUE DEFER DO DYNAMIC ELSE ENUM FALLTHROUGH
 %token FOR IF IMPORT IN OR_BREAK OR_CONTINUE
 %token OR_ELSE OR_RETURN PACKAGE PROC RETURN STRUCT SWITCH
-%token USING
 
 %token BOOL INT F32 F64 STRING RUNE
 
@@ -53,7 +52,7 @@ void yyerror(const char *s);
 %token LIT_LBRACE                /* { составного литерала Pair{...} (отличаем от { блока в лексере) */
 
 
-// Приоритеты и ассоциативность  
+// Приоритеты и ассоциативность 
 %right '?' IF OR_ELSE
 %left OP_RANGE OP_RANGE_INCLUSIVE OP_RANGE_EXCLUSIVE
 %left OP_LOG_OR
@@ -141,7 +140,7 @@ param_list: param
           | param_list ',' nl_list_opt param       
           ;
 
-param: id_list ':' type_expr          
+param: id_list ':' nl_list_opt type_expr          
      ;
 
 // Список имен                       
@@ -162,8 +161,8 @@ return_type_list: type_expr
 
 // Переменные 
 //  x: int = 5   x: int   x := 5   x, y := 1, 2   MAX: int : 100  a: [3]int = {1, 2, 3}
-var_decl: id_list ':' type_expr '=' nl_list_opt init_list 
-        | id_list ':' type_expr
+var_decl: id_list ':' nl_list_opt type_expr '=' nl_list_opt init_list 
+        | id_list ':' nl_list_opt type_expr
         | id_list OP_DECL_INFERRED nl_list_opt expr_list  
         ;
 
@@ -173,7 +172,7 @@ var_decl: id_list ':' type_expr '=' nl_list_opt init_list
 //   C, D, E: f32 : 1.0, 2.0, 3.0   /   A, B :: 10, 20                
 const_decl: id_list OP_DECL_TYPED  nl_list_opt expr_list   
           | id_list OP_DECL_TYPED nl_list_opt type_core
-          | id_list  ':' type_expr ':' nl_list_opt expr_list
+          | id_list  ':'nl_list_opt  type_expr ':' nl_list_opt expr_list
           ;
 
 // Тип - имя или составной  
@@ -189,10 +188,10 @@ type_core: base_type
          ;
 
 /* [N]T   [?]T   []T (срез)   [dynamic]T */   
-array_type: '[' nl_list_opt  expr ']' type_expr
+array_type: '[' nl_list_opt  expr nl_list_opt ']' type_expr
           | '[' '?' ']' type_expr
-          | '[' ']' type_expr
-          | '[' DYNAMIC ']' type_expr
+          | '[' nl_list_opt ']' type_expr
+          | '[' nl_list_opt DYNAMIC nl_list_opt ']' type_expr
           ;
 
 base_type: BOOL                          
@@ -214,8 +213,8 @@ init_item: expr
 
 // Поля структуры 
 field_list_opt: nl_list_opt               
-              | nl_list_opt  field_list nl_list_opt           
-              | nl_list_opt  field_list ',' nl_list_opt             
+              | nl_list_opt field_list nl_list_opt           
+              | nl_list_opt field_list ',' nl_list_opt             
               ;
 
 field_list: field_decl                   
@@ -223,7 +222,6 @@ field_list: field_decl
           ;
 
 field_decl: id_list ':' type_expr   
-          | USING id_list ':' type_expr
           ;
 
 // Поля enum 
@@ -248,11 +246,6 @@ block: '{' stmt_list_opt '}'
 stmt_list_opt: opt_terms
              | opt_terms stmt_list opt_terms
              ;
-
-/* "else" на новой строке: '}' NL else.
-   Парсер, увидев ELSE после terms, смотрит НАЗАД: предыдущий оператор должен
-   быть if без else ($1 == 1), иначе ошибка. Лексер ничего не подглядывает. */
-
 
 else_clause: ELSE block      { $$ = 2; }
            | ELSE if_stmt    { $$ = $2; }
@@ -292,7 +285,6 @@ line_stmt : simple_stmt                    { $$ = 0; }
           | RETURN                         { $$ = 0; }
           | RETURN expr_list               { $$ = 0; }
           | DEFER stmt                     { $$ = 0; }
-          | USING expr                     { $$ = 0; }
           | BREAK                          { $$ = 0; }
           | CONTINUE                       { $$ = 0; }
           | expr_list OP_DECL_TYPED nl_list_opt type_core    { $$ = 0; }
@@ -307,9 +299,9 @@ line_stmt : simple_stmt                    { $$ = 0; }
 simple_stmt: expr_list '=' nl_list_opt expr_list                 { $$ = $4 & 2; }
            | expr_list OP_DECL_INFERRED nl_list_opt expr_list    { $$ = $4 & 2; }
            | expr_list OP_DECL_TYPED nl_list_opt expr_list       { $$ = $4 & 2; }
-           | expr_list ':' type_expr                             { $$ = 0; }
-           | expr_list ':' type_expr '=' nl_list_opt init_list   { $$ = 0; }
-           | expr_list ':' type_expr ':' nl_list_opt expr_list   { $$ = $6 & 2; }
+           | expr_list ':' nl_list_opt  type_expr                             { $$ = 0; }
+           | expr_list ':' nl_list_opt  type_expr '=' nl_list_opt init_list   { $$ = 0; }
+           | expr_list ':' nl_list_opt type_expr ':' nl_list_opt expr_list   { $$ = $7 & 2; }
            | expr OP_ADD_ASSIGN nl_list_opt expr                 { $$ = $4 & 2; }
            | expr OP_SUB_ASSIGN nl_list_opt expr                 { $$ = $4 & 2; }
            | expr OP_MUL_ASSIGN nl_list_opt expr                 { $$ = $4 & 2; }
@@ -390,17 +382,6 @@ fall_tail: FALLTHROUGH opt_terms
          ;
 
 
-bracket_expr: expr
-            |  bracket_expr nl_list operators nl_list_opt expr
-            ;
-
-operators:  '+' | '-' | '*' | '/' | '%' | OP_MOD2
-     | OP_EQ | OP_NE | '<' | '>' | OP_LE | OP_GE
-     | OP_LOG_AND | OP_LOG_OR
-     | OP_RANGE | OP_RANGE_INCLUSIVE | OP_RANGE_EXCLUSIVE
-     | OR_ELSE
-     ;
-
 
 // Список выражений(передаём значение последнего выражения)
 expr_list: expr                                   { $$ = $1; }
@@ -418,7 +399,7 @@ expr: ID                               { $$ = 0; }
     | NIL                              { $$ = 0; }
     | UNDEFINED                        { $$ = 0; }
     | BOOL_LIT                         { $$ = 0; }
-    | '(' nl_list_opt bracket_expr nl_list_opt ')'   { $$ = 0; }
+    | '(' expr ')'                     { $$ = 0; }
 
 // унарные (приоритет UNARY) 
     | '+' nl_list_opt  expr %prec UNARY                { $$ = 0; }   
@@ -491,9 +472,13 @@ elem_list_opt: nl_list_opt
              | nl_list_opt elem_list ',' nl_list_opt
              ;
 
-elem_list: expr 
-         | elem_list ',' nl_list_opt expr 
+elem_list: elem
+         | elem_list ',' nl_list_opt elem
          ;
+
+elem: expr
+    | '{' elem_list_opt '}'
+    ;
 
 // элементы литерала структуры: значение или имя = значение
 lit_elem_list_opt: nl_list_opt

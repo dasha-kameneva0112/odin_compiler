@@ -130,7 +130,6 @@ ESC_UNICODE32 \\U{HEX_DIGIT}{8}
 "return"                  { return RETURN; }
 "struct"                  { return STRUCT; }
 "enum"                    { return ENUM; }
-"using"                   { return USING; }
 "defer"                   { return DEFER; }
 "dynamic"                 { return DYNAMIC; }
 
@@ -293,6 +292,43 @@ static int paren = 0;         // глубина скобок ( ) и [ ]
 static int header = 0;        // 0 — нет; 1 — шапка if/for/switch; 2 — сигнатура proc
 static int header_paren = 0;  // глубина скобок, на которой началась шапка
 
+/* стек вложенности:
+   '(' и '[' - выражение/индекс: NL подавляется
+   'P'       - скобки параметров/типов возврата: NL идёт в парсер
+   'T'       - '[' типа массива: NL идёт в парсер
+   '{'       - блок/литерал */
+#define NEST_MAX 256
+static char nest[NEST_MAX];
+static int  nest_top = 0;
+static int  closed_type = 0;   /* последняя закрытая ']' была скобкой типа */
+
+static void nest_push(char c) { if (nest_top < NEST_MAX) nest[nest_top] = c; nest_top++; }
+static char nest_pop(void)
+{
+    char c = 0;
+    if (nest_top > 0) {
+        if (nest_top <= NEST_MAX) c = nest[nest_top - 1];
+        nest_top--;
+    }
+    return c;
+}
+static int in_paren(void)
+{
+    if (nest_top <= 0 || nest_top > NEST_MAX) return 0;
+    return nest[nest_top - 1] == '(' || nest[nest_top - 1] == '[';
+}
+
+/* токен может завершать операнд: после него '[' - это индексация */
+static int operand_end(int t)
+{
+    if (t == ']') return !closed_type;   /* [2][3]int: вторая '[' тоже тип */
+    return t == ID || t == ')' || t == '}'
+        || t == INT_LIT || t == FLOAT_LIT || t == STRING_LIT || t == RAW_STRING_LIT
+        || t == RUNE_LIT || t == IMAGINARY_LIT || t == BOOL_LIT
+        || t == NIL || t == UNDEFINED
+        || t == OR_RETURN || t == OR_BREAK || t == OR_CONTINUE;
+}
+
 /* токены, после которых может начинаться оператор */
 /*начало файла (0), перенос строки или ;;
 { или } (начало блока, конец блока);
@@ -312,14 +348,22 @@ static int is_base_type(int t)
 
 int yylex(void)
 {
-    int t = raw_lex();
+    int t;
+
+    /* внутри ( ) и [ ] перевод строки это просто пробел */
+    for (;;) {
+        t = raw_lex();
+        if (t == NL && in_paren())
+            continue;               /* prev_tok не трогаем */
+        break;
+    }
 
     if (t == IF && stmt_start(prev_tok))        { header = 1; header_paren = paren; }
     else if (t == FOR || t == SWITCH)           { header = 1; header_paren = paren; }
     else if (t == PROC && header == 0)          { header = 2; header_paren = paren; }
     else if (t == DO)                           { header = 0; }
-    else if (t == '(' || t == '[')              { paren++; }
-    else if (t == ')' || t == ']')              { paren--; }
+    else if (t == '(')              { paren++; }
+    else if (t == ')')              { paren--; }
     else if ((t == NL || t == ';') && header == 2 && paren == header_paren)
                                                 { header = 0; }
     else if (t == '{') {
@@ -327,6 +371,19 @@ int yylex(void)
             header = 0;                                          /* блок */
         else if (prev_tok == ID || is_base_type(prev_tok))
             t = LIT_LBRACE;                                      /* литерал */
+    }
+
+    /* стек обновляем отдельно, после того как '{' мог стать LIT_LBRACE.
+       operand_end(prev_tok) вызывается ДО prev_tok = t */
+    if (t == '(')
+        nest_push((prev_tok == PROC || prev_tok == OP_ARROW) ? 'P' : '(');
+    else if (t == '[')
+        nest_push(operand_end(prev_tok) ? '[' : 'T');
+    else if (t == '{' || t == LIT_LBRACE)
+        nest_push('{');
+    else if (t == ')' || t == ']' || t == '}') {
+        char c = nest_pop();
+        if (t == ']') closed_type = (c == 'T');
     }
 
     prev_tok = t;
