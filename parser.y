@@ -100,7 +100,7 @@ program: nl_list_opt package_clause opt_terms
        | nl_list_opt package_clause terms top_list opt_terms
        ;
 
-package_clause: PACKAGE ID 
+package_clause: PACKAGE nl_list_opt ID 
               ;
 
 top_list: top_item
@@ -112,8 +112,8 @@ top_item: import_decl
         ;
 
 // import fmt "core:fmt"   /    import "core:fmt"
-import_decl: IMPORT STRING_LIT 
-           | IMPORT ID STRING_LIT 
+import_decl: IMPORT nl_list_opt STRING_LIT 
+           | IMPORT nl_list_opt  ID STRING_LIT 
            ;
 
 base_decl: var_decl
@@ -127,8 +127,8 @@ base_decl: var_decl
      divm :: proc(a, b: int) -> (int, int) { }
      foo  :: proc { foo_int, foo_str }          (группа перегрузок)   
      a    :: proc(using e: Entity)                   */    
-proc_decl: id_list OP_DECL_TYPED nl_list_opt PROC '(' param_list_opt ')' return_type opt_nl block
-         | id_list OP_DECL_TYPED nl_list_opt PROC '{'nl_list_opt  id_list nl_list_opt '}'
+proc_decl: id_list OP_DECL_TYPED nl_list_opt PROC nl_list_opt '(' param_list_opt ')' return_type opt_nl block
+         | id_list OP_DECL_TYPED nl_list_opt PROC '{' proc_group '}'
          ;
 
 // Опциональный список параметров  
@@ -145,6 +145,10 @@ param: id_list ':' nl_list_opt type_expr
      | USING nl_list_opt id_list ':' nl_list_opt type_expr
      ;
 
+proc_group: nl_list_opt id_list nl_list_opt
+          | nl_list_opt id_list ',' nl_list_opt
+          ;
+
 // Список имен                       
 id_list: ID                  
        | id_list ',' nl_list_opt ID          
@@ -158,7 +162,7 @@ return_type: %empty
            ;
 
 return_type_list: type_expr
-                | return_type_list ',' nl_list_opt  type_expr
+                | return_type_list ',' nl_list_opt type_expr
                 ;
 
 // Переменные 
@@ -191,18 +195,16 @@ type_core: base_type
 
 /* [N]T   [?]T   []T (срез)   [dynamic]T 
     arr1 : [
-    3]int
-*/   
+    3]int      */   
 array_type: '[' nl_list_opt  expr ']' type_expr
-          | '[' '?' ']' type_expr
+          | '[' nl_list_opt '?' ']' type_expr
           | '[' nl_list_opt ']' type_expr
           | '[' nl_list_opt DYNAMIC nl_list_opt ']' type_expr
           ;
 
 /* arr := [
     3
-     ] int {1,3,5}
-*/ 
+     ] int {1,3,5}  */ 
 array_lit_type: array_type
               | '[' nl_list_opt expr nl_list ']' type_expr
               ;
@@ -266,21 +268,21 @@ else_clause: ELSE nl_list_opt block      { $$ = 2; }
            | ELSE nl_list_opt if_stmt    { $$ = $3; }
            ;
    
-stmt_list: stmts_end_line                           { $$ = 0; }
-         | stmts_end_braced                           { $$ = $1; }
+stmt_list: stmts_end_line                { $$ = 0; }
+         | stmts_end_braced              { $$ = $1; }
          ;
 
 // список, у которого последний оператор обычный (line_stmt)
-stmts_end_line: line_stmt                          { $$ = 0; }
+stmts_end_line: line_stmt                 { $$ = 0; }
      | stmt_list terms line_stmt          { $$ = 0; }
-     | stmts_end_braced line_stmt                    { $$ = 0; }
+     | stmts_end_braced line_stmt         { $$ = 0; }
      ;
 
 // список, у которого последний оператор заканчивается на } (brace_stmt)
-stmts_end_braced: brace_stmt                          { $$ = $1; }
-     | stmt_list terms brace_stmt          { $$ = $3; }
-     | stmts_end_braced brace_stmt                    { $$ = $2; }
-     | stmt_list NL else_clause            { if (!($1 & 1)) { yyerror("'else' without a matching 'if'"); YYERROR; } $$ = $3; }
+stmts_end_braced: brace_stmt              { $$ = $1; }
+     | stmt_list terms brace_stmt         { $$ = $3; }
+     | stmts_end_braced brace_stmt        { $$ = $2; }
+     | stmt_list NL else_clause           { if (!($1 & 1)) { yyerror("'else' without a matching 'if'"); YYERROR; } $$ = $3; }
      ;
 
 // один оператор (для DEFER и DO)
@@ -289,23 +291,23 @@ stmt: line_stmt                           { $$ = 0; }
     ;
 
 // заканчивается на }, разделитель не нужен
-brace_stmt: if_stmt                        { $$ = $1; }
-          | for_brace_stmt                 { $$ = 0; }
-          | switch_stmt                    { $$ = 0; }
-          | block                          { $$ = 0; }
+brace_stmt: if_stmt                       { $$ = $1; }
+          | for_brace_stmt                { $$ = 0; }
+          | switch_stmt                   { $$ = 0; }
+          | block                         { $$ = 0; }
           ;
 
-line_stmt : simple_stmt                    { $$ = 0; }
-          | for_do_stmt                    { $$ = 0; }
-          | RETURN                         { $$ = 0; }
-          | RETURN expr_list               { $$ = 0; }
-          | DEFER nl_list_opt stmt         { $$ = 0; }
-          | BREAK                          { $$ = 0; }
-          | CONTINUE                       { $$ = 0; }
-          | USING nl_list_opt expr         { $$ = 0; }
+line_stmt : simple_stmt                   { $$ = 0; }
+          | for_do_stmt                   { $$ = 0; }
+          | RETURN                        { $$ = 0; }
+          | RETURN expr_list              { $$ = 0; }
+          | DEFER nl_list_opt stmt        { $$ = 0; }
+          | BREAK                         { $$ = 0; }
+          | CONTINUE                      { $$ = 0; }
+          | USING nl_list_opt expr        { $$ = 0; }
           | expr_list OP_DECL_TYPED nl_list_opt type_core    { $$ = 0; }
-          | expr_list OP_DECL_TYPED nl_list_opt PROC '(' param_list_opt ')' return_type opt_nl block   { $$ = 0; }
-          | expr_list OP_DECL_TYPED nl_list_opt PROC '{'nl_list_opt  id_list nl_list_opt '}'   { $$ = 0; }
+          | expr_list OP_DECL_TYPED nl_list_opt PROC nl_list_opt '(' param_list_opt ')' return_type opt_nl block   { $$ = 0; }
+          | expr_list OP_DECL_TYPED nl_list_opt PROC '{' proc_group '}'   { $$ = 0; }
           ;   
 
 // Простые операторы-выражения 
