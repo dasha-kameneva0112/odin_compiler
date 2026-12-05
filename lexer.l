@@ -143,6 +143,7 @@ ESC_UNICODE32 \\U{HEX_DIGIT}{8}
 "fallthrough"             { return FALLTHROUGH; }
 "break"                   { return BREAK; }
 "continue"                { return CONTINUE; }
+"using"                   { return USING; }
 
 "auto_cast"               { return AUTO_CAST; }
 "cast"                    { return CAST; }

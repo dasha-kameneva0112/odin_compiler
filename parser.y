@@ -26,7 +26,7 @@ void yyerror(const char *s);
 
 // Ключевые слова языка  
 %token AUTO_CAST BREAK CASE CAST
-%token CONTINUE DEFER DO DYNAMIC ELSE ENUM FALLTHROUGH
+%token CONTINUE DEFER DO DYNAMIC ELSE ENUM FALLTHROUGH USING
 %token FOR IF IMPORT IN OR_BREAK OR_CONTINUE
 %token OR_ELSE OR_RETURN PACKAGE PROC RETURN STRUCT SWITCH
 
@@ -125,7 +125,8 @@ base_decl: var_decl
 /*   main :: proc() { }
      add  :: proc(a: int, b: int) -> int { }
      divm :: proc(a, b: int) -> (int, int) { }
-     foo  :: proc { foo_int, foo_str }          (группа перегрузок)   */    
+     foo  :: proc { foo_int, foo_str }          (группа перегрузок)   
+     a    :: proc(using e: Entity)                   */    
 proc_decl: id_list OP_DECL_TYPED nl_list_opt PROC '(' param_list_opt ')' return_type opt_nl block
          | id_list OP_DECL_TYPED nl_list_opt PROC '{'nl_list_opt  id_list nl_list_opt '}'
          ;
@@ -140,7 +141,8 @@ param_list: param
           | param_list ',' nl_list_opt param       
           ;
 
-param: id_list ':' nl_list_opt type_expr          
+param: id_list ':' nl_list_opt type_expr
+     | USING id_list ':' nl_list_opt type_expr
      ;
 
 // Список имен                       
@@ -232,7 +234,9 @@ field_list: field_decl
           | field_list ',' nl_list_opt field_decl      
           ;
 
-field_decl: id_list ':' nl_list_opt type_expr   
+// a : int     /    using entity: Entity
+field_decl: id_list ':' nl_list_opt type_expr
+          | USING id_list ':' nl_list_opt type_expr
           ;
 
 // Поля enum 
@@ -298,6 +302,7 @@ line_stmt : simple_stmt                    { $$ = 0; }
           | DEFER stmt                     { $$ = 0; }
           | BREAK                          { $$ = 0; }
           | CONTINUE                       { $$ = 0; }
+          | USING expr                     { $$ = 0; }
           | expr_list OP_DECL_TYPED nl_list_opt type_core    { $$ = 0; }
           | expr_list OP_DECL_TYPED nl_list_opt PROC '(' param_list_opt ')' return_type opt_nl block   { $$ = 0; }
           | expr_list OP_DECL_TYPED nl_list_opt PROC '{'nl_list_opt  id_list nl_list_opt '}'   { $$ = 0; }
