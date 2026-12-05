@@ -142,7 +142,7 @@ param_list: param
           ;
 
 param: id_list ':' nl_list_opt type_expr
-     | USING id_list ':' nl_list_opt type_expr
+     | USING nl_list_opt id_list ':' nl_list_opt type_expr
      ;
 
 // Список имен                       
@@ -205,6 +205,7 @@ array_type: '[' nl_list_opt  expr ']' type_expr
 */ 
 array_lit_type: array_type
               | '[' nl_list_opt expr nl_list ']' type_expr
+              ;
 
 base_type: BOOL                          
          | INT                            
@@ -235,7 +236,7 @@ field_list: field_decl
 
 // a : int     /    using entity: Entity
 field_decl: id_list ':' nl_list_opt type_expr
-          | USING id_list ':' nl_list_opt type_expr
+          | USING nl_list_opt id_list ':' nl_list_opt type_expr
           ;
 
 // Поля enum 
@@ -261,8 +262,8 @@ stmt_list_opt: opt_terms
              | opt_terms stmt_list opt_terms
              ;
 
-else_clause: ELSE block      { $$ = 2; }
-           | ELSE if_stmt    { $$ = $2; }
+else_clause: ELSE nl_list_opt block      { $$ = 2; }
+           | ELSE nl_list_opt if_stmt    { $$ = $3; }
            ;
    
 stmt_list: stmts_end_line                           { $$ = 0; }
@@ -284,7 +285,7 @@ stmts_end_braced: brace_stmt                          { $$ = $1; }
 
 // один оператор (для DEFER и DO)
 stmt: line_stmt                           { $$ = 0; }
-    | brace_stmt                           { $$ = $1; }
+    | brace_stmt                          { $$ = $1; }
     ;
 
 // заканчивается на }, разделитель не нужен
@@ -298,10 +299,10 @@ line_stmt : simple_stmt                    { $$ = 0; }
           | for_do_stmt                    { $$ = 0; }
           | RETURN                         { $$ = 0; }
           | RETURN expr_list               { $$ = 0; }
-          | DEFER stmt                     { $$ = 0; }
+          | DEFER nl_list_opt stmt         { $$ = 0; }
           | BREAK                          { $$ = 0; }
           | CONTINUE                       { $$ = 0; }
-          | USING expr                     { $$ = 0; }
+          | USING nl_list_opt expr         { $$ = 0; }
           | expr_list OP_DECL_TYPED nl_list_opt type_core    { $$ = 0; }
           | expr_list OP_DECL_TYPED nl_list_opt PROC '(' param_list_opt ')' return_type opt_nl block   { $$ = 0; }
           | expr_list OP_DECL_TYPED nl_list_opt PROC '{'nl_list_opt  id_list nl_list_opt '}'   { $$ = 0; }
@@ -343,35 +344,49 @@ expr_opt: %empty
 //    if x > 0 { } else { } 
 //    if x > 0 { } else if y > 0 { } else { }
 //    if x := f(); x > 0 { }      
-if_head: IF expr
-       | IF simple_stmt ';' nl_list_opt expr
+if_head: IF nl_list_opt expr
+       | IF nl_list_opt simple_stmt ';' nl_list_opt expr
        ;
 
-if_stmt: if_head nl_list_opt block               { $$ = 3; }
-       | if_head nl_list_opt block ELSE block    { $$ = 2; }
-       | if_head nl_list_opt block ELSE if_stmt  { $$ = $5; }
+if_stmt: if_head nl_list_opt block                           { $$ = 3; }
+       | if_head nl_list_opt block ELSE nl_list_opt block    { $$ = 2; }
+       | if_head nl_list_opt block ELSE nl_list_opt if_stmt  { $$ = $6; }
        ;
 
-for_brace_stmt: FOR nl_list_opt block
+for_brace_stmt: FOR block
+              | FOR nl_list block
+        /* без переносов */
               | FOR expr nl_list_opt block
-              | FOR expr_list IN nl_list_opt expr nl_list_opt block
-              | FOR simple_stmt_opt ';' nl_list_opt expr_opt ';' nl_list_opt simple_stmt nl_list_opt block
-              | FOR simple_stmt_opt ';' nl_list_opt expr_opt ';' nl_list_opt block
+              | FOR expr_list IN expr nl_list_opt block
+              | FOR simple_stmt_opt ';' expr_opt ';' nl_list_opt block
+              | FOR simple_stmt_opt ';' expr_opt ';' simple_stmt nl_list_opt block
+        /* первый перенос после IN */
+              | FOR expr_list IN nl_list expr nl_list_opt block
+        /* первый перенос после второй ';' */
+              | FOR simple_stmt_opt ';' expr_opt ';' nl_list simple_stmt nl_list_opt block
+        /* первый перенос после первой ';' */
+              | FOR simple_stmt_opt ';' nl_list expr_opt ';' nl_list_opt block
+              | FOR simple_stmt_opt ';' nl_list expr_opt ';' nl_list_opt simple_stmt nl_list_opt block
+        /* первый перенос сразу после FOR */
+              | FOR nl_list expr nl_list_opt block
+              | FOR nl_list expr_list IN nl_list_opt expr nl_list_opt block
+              | FOR nl_list simple_stmt_opt ';' nl_list_opt expr_opt ';' nl_list_opt block
+              | FOR nl_list simple_stmt_opt ';' nl_list_opt expr_opt ';' nl_list_opt simple_stmt nl_list_opt block
               ;
 
 for_do_stmt: FOR expr DO stmt
-           | FOR expr_list IN nl_list_opt expr DO stmt
-           | FOR simple_stmt_opt ';' nl_list_opt expr_opt ';' nl_list_opt simple_stmt_opt DO stmt
+           | FOR expr_list IN expr DO stmt
+           | FOR simple_stmt_opt ';' expr_opt ';' simple_stmt_opt DO stmt
            ;
 
 // switch x { } 
 //    switch { } 
 //    switch y := f(); y { } 
 //    switch y := f(); { }    */
-switch_stmt: SWITCH switch_body
-           | SWITCH expr nl_list_opt switch_body
-           | SWITCH simple_stmt ';' nl_list_opt expr switch_body
-           | SWITCH simple_stmt ';' nl_list_opt switch_body
+switch_stmt: SWITCH nl_list_opt switch_body
+           | SWITCH nl_list_opt expr nl_list_opt switch_body
+           | SWITCH nl_list_opt simple_stmt ';' nl_list_opt expr nl_list_opt switch_body
+           | SWITCH nl_list_opt simple_stmt ';' nl_list_opt switch_body
            ;
 
 // Тело оператора switch 
@@ -383,8 +398,8 @@ case_list: %empty
          | case_list case_clause
          ;
 
-case_clause: CASE expr_list ':' case_body
-           | CASE ':' case_body
+case_clause: CASE nl_list_opt expr_list ':' case_body
+           | CASE nl_list_opt ':' case_body
            ;
 
 // switvh (x) { case 1: if (1) { fallthrough} fjskjflsj case 2: kfsj 
