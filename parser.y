@@ -44,7 +44,7 @@ void yyerror(const char *s);
 %token OP_LOG_AND_ASSIGN OP_LOG_OR_ASSIGN       // &&=   ||=
 %token OP_LOG_AND OP_LOG_OR            // &&    ||
 %token OP_EQ OP_NE OP_LE OP_GE       // ==   !=   <=   >=
-%token OP_EXPAND OP_RANGE OP_RANGE_INCLUSIVE OP_RANGE_EXCLUSIVE   // expand  ..   ..=    ..<
+%token OP_EXPAND OP_RANGE_INCLUSIVE OP_RANGE_EXCLUSIVE   // expand    ..=    ..<
 %token OP_ARROW OP_DECL_TYPED OP_DECL_INFERRED OP_MOD2      // ->    ::    :=     %% 
 
 %token LEX_ERROR     
@@ -127,7 +127,7 @@ base_decl: var_decl
      divm :: proc(a, b: int) -> (int, int) { }
      foo  :: proc { foo_int, foo_str }          (группа перегрузок)   */    
 proc_decl: id_list OP_DECL_TYPED nl_list_opt PROC '(' param_list_opt ')' return_type opt_nl block
-         | id_list OP_DECL_TYPED nl_list_opt PROC '{' id_list '}'
+         | id_list OP_DECL_TYPED nl_list_opt PROC '{'nl_list_opt  id_list nl_list_opt '}'
          ;
 
 // Опциональный список параметров  
@@ -150,9 +150,9 @@ id_list: ID
        
 // Тип возвращаемого значения 
 return_type: %empty                               
-           | OP_ARROW type_expr                     
-           | OP_ARROW '(' nl_list_opt return_type_list nl_list_opt ')'     
-           | OP_ARROW '(' nl_list_opt return_type_list ',' nl_list_opt ')' 
+           | OP_ARROW nl_list_opt  type_expr                     
+           | OP_ARROW  nl_list_opt '(' nl_list_opt return_type_list nl_list_opt ')'     
+           | OP_ARROW  nl_list_opt '(' nl_list_opt return_type_list ',' nl_list_opt ')' 
            ;
 
 return_type_list: type_expr
@@ -183,17 +183,28 @@ type_expr: ID
 // Составные типы  
 type_core: base_type                                
          | array_type                       
-         | STRUCT '{' field_list_opt '}'
+         | STRUCT nl_list_opt '{' field_list_opt '}'
          | ENUM nl_list_opt '{' enum_body_opt '}'          
          ;
 
-/* [N]T   [?]T   []T (срез)   [dynamic]T */   
-array_type: '[' nl_list_opt  expr nl_list_opt ']' type_expr
+/* [N]T   [?]T   []T (срез)   [dynamic]T 
+    arr1 : [
+    3]int
+*/   
+array_type: '[' nl_list_opt  expr ']' type_expr
           | '[' '?' ']' type_expr
           | '[' nl_list_opt ']' type_expr
           | '[' nl_list_opt DYNAMIC nl_list_opt ']' type_expr
           ;
 
+/* arr := [
+    
+    3
+
+     ] int {1,3,5}
+*/ 
+array_lit_type: array_type
+              | '[' nl_list_opt expr nl_list ']' type_expr
 base_type: BOOL                          
          | INT                            
          | F32                            
@@ -221,7 +232,7 @@ field_list: field_decl
           | field_list ',' nl_list_opt field_decl      
           ;
 
-field_decl: id_list ':' type_expr   
+field_decl: id_list ':' nl_list_opt type_expr   
           ;
 
 // Поля enum 
@@ -235,7 +246,7 @@ enum_body: enum_item
          ;
 
 enum_item: ID                                        
-         | ID '=' expr                            
+         | ID '=' nl_list_opt expr                            
          ;
 
 
@@ -289,7 +300,7 @@ line_stmt : simple_stmt                    { $$ = 0; }
           | CONTINUE                       { $$ = 0; }
           | expr_list OP_DECL_TYPED nl_list_opt type_core    { $$ = 0; }
           | expr_list OP_DECL_TYPED nl_list_opt PROC '(' param_list_opt ')' return_type opt_nl block   { $$ = 0; }
-          | expr_list OP_DECL_TYPED nl_list_opt PROC '{' id_list '}'   { $$ = 0; }
+          | expr_list OP_DECL_TYPED nl_list_opt PROC '{'nl_list_opt  id_list nl_list_opt '}'   { $$ = 0; }
           ;   
 
 // Простые операторы-выражения 
@@ -451,7 +462,7 @@ expr: ID                               { $$ = 0; }
     | CAST '(' type_expr ')' expr %prec UNARY { $$ = 0; }
 
     /* литерал массива: [3]int{1, 2, 3}   []int{}   [dynamic]int{} */
-    | array_type LIT_LBRACE elem_list_opt '}'          { $$ = 2; }
+    | array_lit_type LIT_LBRACE elem_list_opt '}'          { $$ = 2; }
 
     /* литерал структуры: Pair{x = 1, y = 2}   Pair{1, 2}   pkg.Pair{} */
     | ID LIT_LBRACE lit_elem_list_opt '}'              { $$ = 2; }         
@@ -491,7 +502,7 @@ lit_elem_list: lit_elem
              ;
 
 lit_elem: expr
-        | ID '=' expr
+        | ID '=' nl_list_opt expr
         ;
 
 %%

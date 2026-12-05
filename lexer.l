@@ -184,7 +184,6 @@ ESC_UNICODE32 \\U{HEX_DIGIT}{8}
     /* диапазоны (for i in 0..<n, case 1..=5) */
 "..="       { return OP_RANGE_INCLUSIVE; }
 "..<"       { return OP_RANGE_EXCLUSIVE; }
-".."        { return OP_RANGE; }
 "->"        { return OP_ARROW; }
 
 
@@ -376,7 +375,9 @@ int yylex(void)
     /* стек обновляем отдельно, после того как '{' мог стать LIT_LBRACE.
        operand_end(prev_tok) вызывается ДО prev_tok = t */
     if (t == '(')
-        nest_push((prev_tok == PROC || prev_tok == OP_ARROW) ? 'P' : '(');
+    nest_push((prev_tok == PROC || prev_tok == OP_ARROW) ? 'P'
+              : (operand_end(prev_tok) || is_base_type(prev_tok)) ? 'C'   /* вызов: NL идёт в парсер */
+              : '(');                                                      /* группировка: NL глотается */
     else if (t == '[')
         nest_push(operand_end(prev_tok) ? '[' : 'T');
     else if (t == '{' || t == LIT_LBRACE)

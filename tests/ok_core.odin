@@ -76,7 +76,6 @@ expr_test :: proc() {
     m := add(add(1, 2), 3)
     n := a or_else b
     o := a if a > b else b
-    p := a .. b
     q := a ..= b
 }
 
