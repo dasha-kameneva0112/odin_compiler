@@ -200,13 +200,12 @@ array_type: '[' nl_list_opt  expr ']' type_expr
           ;
 
 /* arr := [
-    
     3
-
      ] int {1,3,5}
 */ 
 array_lit_type: array_type
               | '[' nl_list_opt expr nl_list ']' type_expr
+
 base_type: BOOL                          
          | INT                            
          | F32                            
@@ -418,10 +417,10 @@ expr: ID                               { $$ = 0; }
     | '(' expr ')'                     { $$ = 0; }
 
 // унарные (приоритет UNARY) 
-    | '+' nl_list_opt  expr %prec UNARY                { $$ = 0; }   
-    | '-' nl_list_opt  expr %prec UNARY                { $$ = 0; }        
-    | '!'  nl_list_opt  expr %prec UNARY               { $$ = 0; }         
-    |AUTO_CAST  nl_list_opt  expr %prec UNARY          { $$ = 0; }
+    | '+' nl_list_opt  expr %prec UNARY            { $$ = 0; }   
+    | '-' nl_list_opt  expr %prec UNARY            { $$ = 0; }        
+    | '!'  nl_list_opt  expr %prec UNARY           { $$ = 0; }         
+    |AUTO_CAST  nl_list_opt  expr %prec UNARY      { $$ = 0; }
 
 // бинарные: логика 
     | expr OP_LOG_OR nl_list_opt expr              { $$ = 0; }
@@ -436,12 +435,12 @@ expr: ID                               { $$ = 0; }
     | expr OP_GE nl_list_opt expr    { $$ = 0; }        
 
 // арифметика и битовые 
-    | expr '+'  nl_list_opt expr         { $$ = 0; }          
-    | expr '-'  nl_list_opt expr         { $$ = 0; }        
-    | expr '*'  nl_list_opt expr         { $$ = 0; }        
-    | expr '/'  nl_list_opt expr         { $$ = 0; }    
-    | expr '%' nl_list_opt expr          { $$ = 0; }      
-    | expr OP_MOD2 nl_list_opt expr      { $$ = 0; }       
+    | expr '+' nl_list_opt expr      { $$ = 0; }          
+    | expr '-' nl_list_opt expr      { $$ = 0; }        
+    | expr '*' nl_list_opt expr      { $$ = 0; }        
+    | expr '/' nl_list_opt expr      { $$ = 0; }    
+    | expr '%' nl_list_opt expr      { $$ = 0; }      
+    | expr OP_MOD2 nl_list_opt expr  { $$ = 0; }       
 
 // or_else и диапазоны 
     | expr OR_ELSE nl_list_opt expr               { $$ = 0; }
@@ -454,24 +453,24 @@ expr: ID                               { $$ = 0; }
     | expr IF nl_list_opt expr ELSE nl_list_opt expr %prec IF  { $$ = 0; }
 
 // постфиксные 
-    | expr OR_RETURN                 { $$ = 1; }  
-    | expr OR_BREAK                  { $$ = 1; } 
-    | expr OR_CONTINUE               { $$ = 1; }
-    | expr '(' arg_list_opt ')'      { $$ = 1; }   
-    | base_type '(' arg_list_opt ')' { $$ = 0; }   /* int(x), f64(x) — явное приведение */
-    | expr '[' nl_list_opt  expr  nl_list_opt ']'       { $$ = 0; }      
-    | expr '.' ID                     { $$ = 0; }       
-    | '.' ID          { $$ = 0; }     /* неявный селектор enum: .Red */
+    | expr OR_RETURN                                { $$ = 1; }  
+    | expr OR_BREAK                                 { $$ = 1; } 
+    | expr OR_CONTINUE                              { $$ = 1; }
+    | expr '(' arg_list_opt ')'                     { $$ = 1; }   
+    | base_type '(' arg_list_opt ')'                { $$ = 0; }   /* int(x), f64(x) — явное приведение */
+    | expr '[' nl_list_opt  expr  nl_list_opt ']'   { $$ = 0; }      
+    | expr '.' nl_list_opt ID                       { $$ = 0; }       
+    | '.' ID                                        { $$ = 0; }     
 
 // приведение типа 
-    | CAST '(' type_expr ')' expr %prec UNARY { $$ = 0; }
+    | CAST '(' type_expr ')' expr %prec UNARY       { $$ = 0; }
 
-    /* литерал массива: [3]int{1, 2, 3}   []int{}   [dynamic]int{} */
-    | array_lit_type LIT_LBRACE elem_list_opt '}'          { $$ = 2; }
+/* литерал массива: [3]int{1, 2, 3}   []int{}   [dynamic]int{} */
+    | array_lit_type LIT_LBRACE elem_list_opt '}'                  { $$ = 2; }
 
-    /* литерал структуры: Pair{x = 1, y = 2}   Pair{1, 2}   pkg.Pair{} */
-    | ID LIT_LBRACE lit_elem_list_opt '}'              { $$ = 2; }         
-    | expr '.' ID LIT_LBRACE lit_elem_list_opt '}'     { $$ = 2; } 
+/* литерал структуры: Pair{x = 1, y = 2}   Pair{1, 2}   pkg.Pair{} */
+    | ID LIT_LBRACE lit_elem_list_opt '}'                          { $$ = 2; }         
+    | expr '.' nl_list_opt ID LIT_LBRACE lit_elem_list_opt '}'     { $$ = 2; } 
     ;
 
 arg_list_opt: nl_list_opt                     
