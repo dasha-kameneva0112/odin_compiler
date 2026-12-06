@@ -2767,55 +2767,21 @@ void append_utf8(char *dest, unsigned int codepoint) {
     strcat(dest, utf8);
 }
 
-/* ---- '{' блока или '{' литерала Pair{...} ---- */
+/* '{' блока или '{' литерала Pair{...} */
 static int prev_tok = 0;      // предыдущий токен
 static int paren = 0;         // глубина скобок ( ) и [ ]
 static int header = 0;        // 0 — нет; 1 — шапка if/for/switch; 2 — сигнатура proc
 static int header_paren = 0;  // глубина скобок, на которой началась шапка
 
-/* стек вложенности:
-   '(' и '[' - выражение/индекс: NL подавляется
-   'P'       - скобки параметров/типов возврата: NL идёт в парсер
-   'T'       - '[' типа массива: NL идёт в парсер
-   '{'       - блок/литерал */
-#define NEST_MAX 256
-static char nest[NEST_MAX];
-static int  nest_top = 0;
-static int  closed_type = 0;   /* последняя закрытая ']' была скобкой типа */
-
-static void nest_push(char c) { if (nest_top < NEST_MAX) nest[nest_top] = c; nest_top++; }
-static char nest_pop(void)
-{
-    char c = 0;
-    if (nest_top > 0) {
-        if (nest_top <= NEST_MAX) c = nest[nest_top - 1];
-        nest_top--;
-    }
-    return c;
-}
-static int in_paren(void)
-{
-    if (nest_top <= 0 || nest_top > NEST_MAX) return 0;
-    return nest[nest_top - 1] == '(' || nest[nest_top - 1] == '[';
-}
-
-/* токен может завершать операнд: после него '[' - это индексация */
-static int operand_end(int t)
-{
-    if (t == ']') return !closed_type;   /* [2][3]int: вторая '[' тоже тип */
-    return t == ID || t == ')' || t == '}'
-        || t == INT_LIT || t == FLOAT_LIT || t == STRING_LIT || t == RAW_STRING_LIT
-        || t == RUNE_LIT || t == IMAGINARY_LIT || t == BOOL_LIT
-        || t == NIL || t == UNDEFINED
-        || t == OR_RETURN || t == OR_BREAK || t == OR_CONTINUE;
-}
+int ss_bracket_level    = 0;   /* текущая глубина скобок ( [ { */
+int ss_bracket_nl_level = 0;   /* NL отдаем парсеру, пока level <= nl_level */
 
 /* токены, после которых может начинаться оператор */
-/*начало файла (0), перенос строки или ;;
-{ или } (начало блока, конец блока);
-else (как в else if);
-do (for x do if ...);
-: (как в case 1: if ...).*/
+/* начало файла (0), перенос строки или ; ;
+   { или } (начало блока, конец блока);
+   else (как в else if);
+   do (for x do if ...);
+   : (как в case 1: if ...).        */
 static int stmt_start(int t)
 {
     return t == 0 || t == NL || t == ';' || t == '{' || t == '}'
@@ -2831,42 +2797,43 @@ int yylex(void)
 {
     int t;
 
-    /* внутри ( ) и [ ] перевод строки это просто пробел */
+    /* NL уходит парсеру только если мы не глубже уровня, выставленного парсером */
     for (;;) {
         t = raw_lex();
-        if (t == NL && in_paren())
-            continue;               /* prev_tok не трогаем */
+        if (t == NL && ss_bracket_level > ss_bracket_nl_level)
+            continue;  /* prev_tok не трогаем */
         break;
     }
 
-    if (t == IF && stmt_start(prev_tok))        { header = 1; header_paren = paren; }
-    else if (t == FOR || t == SWITCH)           { header = 1; header_paren = paren; }
-    else if (t == PROC && header == 0)          { header = 2; header_paren = paren; }
-    else if (t == DO)                           { header = 0; }
-    else if (t == '(')              { paren++; }
-    else if (t == ')')              { paren--; }
-    else if ((t == NL || t == ';') && header == 2 && paren == header_paren)
-                                                { header = 0; }
-    else if (t == '{') {
+    if (t == IF && stmt_start(prev_tok)) { 
+        header = 1; 
+        header_paren = paren; 
+    } else if (t == FOR || t == SWITCH) { 
+        header = 1; 
+        header_paren = paren; 
+    } else if (t == PROC && header == 0) { 
+        header = 2;
+        header_paren = paren; 
+    } else if (t == DO) { 
+        header = 0;
+    } else if (t == '(') { 
+        paren++; 
+    } else if (t == ')') { 
+        paren--; 
+    } else if ((t == NL || t == ';') && header == 2 && paren == header_paren) { 
+        header = 0; 
+    } else if (t == '{') {
         if (header && paren == header_paren)
-            header = 0;                                          /* блок */
+            header = 0;  /* блок */
         else if (prev_tok == ID || is_base_type(prev_tok))
-            t = LIT_LBRACE;                                      /* литерал */
+            t = LIT_LBRACE; /* литерал */
     }
 
-    /* стек обновляем отдельно, после того как '{' мог стать LIT_LBRACE.
-       operand_end(prev_tok) вызывается ДО prev_tok = t */
-    if (t == '(')
-    nest_push((prev_tok == PROC || prev_tok == OP_ARROW) ? 'P'
-              : (operand_end(prev_tok) || is_base_type(prev_tok)) ? 'C'   /* вызов: NL идёт в парсер */
-              : '(');                                                      /* группировка: NL глотается */
-    else if (t == '[')
-        nest_push(operand_end(prev_tok) ? '[' : 'T');
-    else if (t == '{' || t == LIT_LBRACE)
-        nest_push('{');
-    else if (t == ')' || t == ']' || t == '}') {
-        char c = nest_pop();
-        if (t == ']') closed_type = (c == 'T');
+    /* уровень скобок считаем после того, как '{' мог стать LIT_LBRACE */
+    if ( t == '(' || t == '[' || t == '{' || t == LIT_LBRACE) {
+        ss_bracket_level++;
+    } else if ((t == ')' || t == ']' || t == '}') && ss_bracket_level > 0) {
+        ss_bracket_level--;
     }
 
     prev_tok = t;

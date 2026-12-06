@@ -4,6 +4,20 @@
 
 int yylex(void);
 void yyerror(const char *s);
+
+extern int ss_bracket_level;
+extern int ss_bracket_nl_level;
+
+static int nl_enter(void) { 
+    int old = ss_bracket_nl_level;
+    ss_bracket_nl_level = ss_bracket_level; 
+    return old; 
+}
+
+static void nl_leave(int old) { 
+    ss_bracket_nl_level = old; 
+}
+
 %}
 
 %union {
@@ -23,6 +37,7 @@ void yyerror(const char *s);
 %type <int_val> expr                      /* 1 = выражение может быть оператором (вызов, or_return...) */
 %type <int_val> stmt line_stmt brace_stmt stmt_list stmts_end_line stmts_end_braced if_stmt else_clause    /* 1 = это 'if' без else */
 %type <int_val> expr_list simple_stmt
+%type <int_val> lparen lbrace lbrack llit
 
 // Ключевые слова языка  
 %token AUTO_CAST BREAK CASE CAST
@@ -51,8 +66,6 @@ void yyerror(const char *s);
 %token NL                // перевод строки \n
 %token LIT_LBRACE                /* { составного литерала Pair{...} (отличаем от { блока в лексере) */
 
-
-// Приоритеты и ассоциативность 
 %right '?' IF OR_ELSE
 %left OP_RANGE OP_RANGE_INCLUSIVE OP_RANGE_EXCLUSIVE
 %left OP_LOG_OR
@@ -64,6 +77,15 @@ void yyerror(const char *s);
 %precedence '(' '[' '.' OR_RETURN OR_BREAK OR_CONTINUE  
 
 %%
+lparen: '('        { $$ = nl_enter(); } 
+      ;
+lbrace: '{'        { $$ = nl_enter(); } 
+      ;
+lbrack: '['        { $$ = nl_enter(); } 
+      ;
+llit: LIT_LBRACE   { $$ = nl_enter(); } 
+    ;
+
 // общий разделитель операторов
 stmt_terminator: ';'
                | NL
@@ -127,11 +149,14 @@ base_decl: var_decl
      divm :: proc(a, b: int) -> (int, int) { }
      foo  :: proc { foo_int, foo_str }          (группа перегрузок)   
      a    :: proc(using e: Entity)                   */    
-proc_decl: id_list OP_DECL_TYPED nl_list_opt PROC nl_list_opt '(' param_list_opt ')' return_type opt_nl block
-         | id_list OP_DECL_TYPED nl_list_opt PROC '{' proc_group '}'
+proc_decl: id_list OP_DECL_TYPED nl_list_opt PROC nl_list_opt params return_type opt_nl block
+         | id_list OP_DECL_TYPED nl_list_opt PROC lbrace proc_group '}'         { nl_leave($5); }
          ;
 
 // Опциональный список параметров  
+params: lparen param_list_opt ')'   { nl_leave($1); } 
+      ;
+
 param_list_opt: nl_list_opt             
               | nl_list_opt param_list ',' nl_list_opt
               | nl_list_opt param_list nl_list_opt
@@ -157,9 +182,12 @@ id_list: ID
 // Тип возвращаемого значения 
 return_type: %empty                               
            | OP_ARROW nl_list_opt  type_expr                     
-           | OP_ARROW  nl_list_opt '(' nl_list_opt return_type_list nl_list_opt ')'     
-           | OP_ARROW  nl_list_opt '(' nl_list_opt return_type_list ',' nl_list_opt ')' 
+           | OP_ARROW nl_list_opt ret_tuple
            ;
+
+ret_tuple: lparen nl_list_opt return_type_list nl_list_opt ')'       { nl_leave($1); }
+         | lparen nl_list_opt return_type_list ',' nl_list_opt ')'   { nl_leave($1); }
+         ;
 
 return_type_list: type_expr
                 | return_type_list ',' nl_list_opt type_expr
@@ -189,24 +217,24 @@ type_expr: ID
 // Составные типы  
 type_core: base_type                                
          | array_type                       
-         | STRUCT nl_list_opt '{' field_list_opt '}'
-         | ENUM nl_list_opt '{' enum_body_opt '}'          
+         | STRUCT nl_list_opt lbrace field_list_opt '}'   { nl_leave($3); }
+         | ENUM nl_list_opt lbrace enum_body_opt '}'      { nl_leave($3); }    
          ;
 
 /* [N]T   [?]T   []T (срез)   [dynamic]T 
     arr1 : [
     3]int      */   
-array_type: '[' nl_list_opt  expr ']' type_expr
-          | '[' nl_list_opt '?' ']' type_expr
-          | '[' nl_list_opt ']' type_expr
-          | '[' nl_list_opt DYNAMIC nl_list_opt ']' type_expr
+array_type: lbrack nl_list_opt  expr ']' type_expr                  { nl_leave($1); }
+          | lbrack nl_list_opt '?' ']' type_expr                    { nl_leave($1); }
+          | lbrack nl_list_opt ']' type_expr                        { nl_leave($1); }
+          | lbrack nl_list_opt DYNAMIC nl_list_opt ']' type_expr    { nl_leave($1); }
           ;
 
 /* arr := [
     3
      ] int {1,3,5}  */ 
 array_lit_type: array_type
-              | '[' nl_list_opt expr nl_list ']' type_expr
+              | lbrack nl_list_opt expr nl_list ']' type_expr       { nl_leave($1); }
               ;
 
 base_type: BOOL                          
@@ -223,7 +251,7 @@ init_list: init_item
          ;
 
 init_item: expr
-         | '{' elem_list_opt '}'
+         | lbrace elem_list_opt '}'
          ;
 
 // Поля структуры 
@@ -256,7 +284,7 @@ enum_item: ID
          ;
 
 
-block: '{' stmt_list_opt '}'
+block: lbrace stmt_list_opt '}'  { nl_leave($1); } 
      ;
 
 // Список операторов
@@ -297,18 +325,18 @@ brace_stmt: if_stmt                       { $$ = $1; }
           | block                         { $$ = 0; }
           ;
 
-line_stmt : simple_stmt                   { $$ = 0; }
-          | for_do_stmt                   { $$ = 0; }
-          | RETURN                        { $$ = 0; }
-          | RETURN expr_list              { $$ = 0; }
-          | DEFER nl_list_opt stmt        { $$ = 0; }
-          | BREAK                         { $$ = 0; }
-          | CONTINUE                      { $$ = 0; }
-          | USING nl_list_opt expr        { $$ = 0; }
-          | expr_list OP_DECL_TYPED nl_list_opt type_core    { $$ = 0; }
-          | expr_list OP_DECL_TYPED nl_list_opt PROC nl_list_opt '(' param_list_opt ')' return_type opt_nl block   { $$ = 0; }
-          | expr_list OP_DECL_TYPED nl_list_opt PROC '{' proc_group '}'   { $$ = 0; }
-          ;   
+line_stmt: simple_stmt                   { $$ = 0; }
+         | for_do_stmt                   { $$ = 0; }
+         | RETURN                        { $$ = 0; }
+         | RETURN expr_list              { $$ = 0; }
+         | DEFER nl_list_opt stmt        { $$ = 0; }
+         | BREAK                         { $$ = 0; }
+         | CONTINUE                      { $$ = 0; }
+         | USING nl_list_opt expr        { $$ = 0; }
+         | expr_list OP_DECL_TYPED nl_list_opt type_core    { $$ = 0; }
+         | expr_list OP_DECL_TYPED nl_list_opt PROC nl_list_opt params return_type opt_nl block   { $$ = 0; }
+         | expr_list OP_DECL_TYPED nl_list_opt PROC lbrace proc_group '}'   { nl_leave($5); $$ = 0; }
+         ;   
 
 // Простые операторы-выражения 
 //    x = 5   /   x, y = 1, 2
@@ -392,7 +420,7 @@ switch_stmt: SWITCH nl_list_opt switch_body
            ;
 
 // Тело оператора switch 
-switch_body:  '{' nl_list_opt case_list '}'
+switch_body: lbrace nl_list_opt case_list '}'      { nl_leave($1); }
            ;
 
 // Список ветвей case 
@@ -437,7 +465,7 @@ expr: ID                               { $$ = 0; }
     | '+' nl_list_opt  expr %prec UNARY            { $$ = 0; }   
     | '-' nl_list_opt  expr %prec UNARY            { $$ = 0; }        
     | '!'  nl_list_opt  expr %prec UNARY           { $$ = 0; }         
-    |AUTO_CAST  nl_list_opt  expr %prec UNARY      { $$ = 0; }
+    | AUTO_CAST  nl_list_opt  expr %prec UNARY      { $$ = 0; }
 
 // бинарные: логика 
     | expr OP_LOG_OR nl_list_opt expr              { $$ = 0; }
@@ -473,8 +501,8 @@ expr: ID                               { $$ = 0; }
     | expr OR_RETURN                                { $$ = 1; }  
     | expr OR_BREAK                                 { $$ = 1; } 
     | expr OR_CONTINUE                              { $$ = 1; }
-    | expr '(' arg_list_opt ')'                     { $$ = 1; }   
-    | base_type '(' arg_list_opt ')'                { $$ = 0; }   /* int(x), f64(x) — явное приведение */
+    | expr lparen arg_list_opt ')'                  { nl_leave($2); $$ = 1; }   
+    | base_type lparen arg_list_opt ')'             { nl_leave($2); $$ = 0; }   /* int(x), f64(x) — явное приведение */
     | expr '[' nl_list_opt  expr  nl_list_opt ']'   { $$ = 0; }      
     | expr '.' nl_list_opt ID                       { $$ = 0; }       
     | '.' ID                                        { $$ = 0; }     
@@ -483,11 +511,11 @@ expr: ID                               { $$ = 0; }
     | CAST '(' type_expr ')' expr %prec UNARY       { $$ = 0; }
 
 /* литерал массива: [3]int{1, 2, 3}   []int{}   [dynamic]int{} */
-    | array_lit_type LIT_LBRACE elem_list_opt '}'                  { $$ = 2; }
+    | array_lit_type llit elem_list_opt '}'                  { nl_leave($2); $$ = 2; }
 
 /* литерал структуры: Pair{x = 1, y = 2}   Pair{1, 2}   pkg.Pair{} */
-    | ID LIT_LBRACE lit_elem_list_opt '}'                          { $$ = 2; }         
-    | expr '.' nl_list_opt ID LIT_LBRACE lit_elem_list_opt '}'     { $$ = 2; } 
+    | ID llit lit_elem_list_opt '}'                          { nl_leave($2); $$ = 2; }         
+    | expr '.' nl_list_opt ID llit lit_elem_list_opt '}'     { nl_leave($5); $$ = 2; } 
     ;
 
 arg_list_opt: nl_list_opt                     
