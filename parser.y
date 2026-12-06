@@ -8,12 +8,13 @@ void yyerror(const char *s);
 extern int ss_bracket_level;
 extern int ss_bracket_nl_level;
 
+// ставит порог равным текущему уровню  
 static int nl_enter(void) { 
     int old = ss_bracket_nl_level;
     ss_bracket_nl_level = ss_bracket_level; 
     return old; 
 }
-
+// восстанавливает порог  
 static void nl_leave(int old) { 
     ss_bracket_nl_level = old; 
 }
