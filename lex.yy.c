@@ -780,7 +780,7 @@ static int cur_line = 1, cur_col = 1;   // текущий номер строк�
  */
 #include <unistd.h>
 #endif
-    
+
 #ifndef YY_EXTRA_TYPE
 #define YY_EXTRA_TYPE void *
 #endif
