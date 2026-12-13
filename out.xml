@@ -1,22 +1,163 @@
-Program package=main
-└── ProcDecl
-    ├── names
-    │   └── name text=main
-    └── Block
-        ├── VarDecl inferred=true
-        │   ├── names
-        │   │   └── name text=c
-        │   └── values
-        │       └── Bool value=true
-        ├── VarDecl inferred=true
-        │   ├── names
-        │   │   └── name text=a
-        │   └── values
-        │       └── Unary op=!
-        │           └── Id name=c
-        └── VarDecl inferred=true
-            ├── names
-            │   └── name text=b
-            └── values
-                └── Unary op=+
-                    └── Int value=1
+<?xml version="1.0" encoding="UTF-8"?>
+<Program package="main" line="1">
+  <ProcDecl line="3">
+    <names>
+      <name text="noop"/>
+    </names>
+    <params>
+      <Field using="false" line="3">
+        <names>
+          <name text="a"/>
+        </names>
+        <type>
+          <BaseType name="int" line="3"/>
+        </type>
+      </Field>
+    </params>
+    <Block line="3"/>
+  </ProcDecl>
+  <ProcDecl line="4">
+    <names>
+      <name text="sum"/>
+    </names>
+    <params>
+      <Field using="false" line="4">
+        <names>
+          <name text="a"/>
+        </names>
+        <type>
+          <BaseType name="int" line="4"/>
+        </type>
+      </Field>
+      <Field using="false" line="4">
+        <names>
+          <name text="b"/>
+        </names>
+        <type>
+          <BaseType name="int" line="4"/>
+        </type>
+      </Field>
+    </params>
+    <results>
+      <BaseType name="int" line="4"/>
+    </results>
+    <Block line="4">
+      <Return line="4">
+        <Id name="a" line="4"/>
+      </Return>
+    </Block>
+  </ProcDecl>
+  <ConstDecl line="5">
+    <names>
+      <name text="Pair"/>
+    </names>
+    <typeValue>
+      <StructType line="5">
+        <Field using="false" line="5">
+          <names>
+            <name text="x"/>
+          </names>
+          <type>
+            <BaseType name="int" line="5"/>
+          </type>
+        </Field>
+        <Field using="false" line="5">
+          <names>
+            <name text="y"/>
+          </names>
+          <type>
+            <BaseType name="int" line="5"/>
+          </type>
+        </Field>
+      </StructType>
+    </typeValue>
+  </ConstDecl>
+  <ConstDecl line="7">
+    <names>
+      <name text="Vector2"/>
+    </names>
+    <typeValue>
+      <StructType line="7">
+        <Field using="false" line="8">
+          <names>
+            <name text="x"/>
+            <name text="y"/>
+          </names>
+          <type>
+            <BaseType name="f32" line="9"/>
+          </type>
+        </Field>
+      </StructType>
+    </typeValue>
+  </ConstDecl>
+  <ConstDecl line="12">
+    <names>
+      <name text="Entity"/>
+    </names>
+    <typeValue>
+      <StructType line="12">
+        <Field using="false" line="12">
+          <names>
+            <name text="id"/>
+          </names>
+          <type>
+            <BaseType name="int" line="12"/>
+          </type>
+        </Field>
+        <Field using="false" line="12">
+          <names>
+            <name text="position"/>
+          </names>
+          <type>
+            <NamedType name="Vector2" line="12"/>
+          </type>
+        </Field>
+      </StructType>
+    </typeValue>
+  </ConstDecl>
+  <ProcDecl line="14">
+    <names>
+      <name text="main"/>
+    </names>
+    <Block line="15">
+      <VarDecl inferred="true" line="18">
+        <names>
+          <name text="x"/>
+        </names>
+        <values>
+          <Binary op="+" line="19">
+            <Int value="3" line="19"/>
+            <Int value="4" line="21"/>
+          </Binary>
+        </values>
+      </VarDecl>
+      <ConstDecl line="24">
+        <names>
+          <name text="a"/>
+        </names>
+        <values>
+          <String value="no" raw="false" line="24"/>
+        </values>
+      </ConstDecl>
+      <ConstDecl line="25">
+        <names>
+          <name text="b"/>
+        </names>
+        <values>
+          <String value="op" raw="false" line="25"/>
+        </values>
+      </ConstDecl>
+      <VarDecl inferred="true" line="27">
+        <names>
+          <name text="z"/>
+        </names>
+        <values>
+          <Binary op="+" line="27">
+            <Int value="10" line="27"/>
+            <Int value="4" line="29"/>
+          </Binary>
+        </values>
+      </VarDecl>
+    </Block>
+  </ProcDecl>
+</Program>

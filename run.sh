@@ -1,26 +1,28 @@
 #!/bin/bash
+# Сборка и запуск: bash run.sh файл.odin [-t | -x | -d]
+#   -t  дерево в терминале (по умолчанию)
+#   -x  XML
+#   -d  DOT (для картинки)
+
+# 1. проверяем, что нужные программы установлены
+for p in bison flex g++; do
+    if ! command -v $p >/dev/null 2>&1; then
+        echo "Не найдена программа: $p"
+        echo "Установите: pacman -S bison flex   (g++ ставится вместе с mingw-w64-ucrt-x86_64-gcc)"
+        exit 1
+    fi
+done
+
+# 2. сборка (останавливаемся на первой же ошибке)
 set -e
+bison -d parser.y
+flex -o lex.yy.c lexer.l
+g++ -std=c++17 -Wall -g -x c++ parser.tab.c lex.yy.c -x none ast.cpp -o odinc
 
-FLEX_BIN="./tools/flex.exe"
-BISON_BIN="./tools/win_bison.exe"
-GCC_BIN="/c/msys64/ucrt64/bin/gcc.exe"
-
-# 1. Парсер и заголовок
-"$BISON_BIN" -Wall -d -o parser.tab.c parser.y
-
-# 2. Лексер
-"$FLEX_BIN" -o lex.yy.c lexer.l
-
-# 3. Сборка
-"$GCC_BIN" parser.tab.c lex.yy.c -o lexer.exe
-echo "Сборка завершена."
-
-# 4. Тесты (падение тестов не прерывает скрипт)
-bash tests/run_tests.sh ./lexer.exe || true
-
-# 5. Свой файл test.odin, если он есть (stdout и stderr в один файл)
-if [ -f test.odin ]; then
-    ./lexer.exe test.odin > result.txt 2>&1 || true
-    echo "Результат test.odin сохранён в result.txt"
-    notepad result.txt
+# 3. запуск, если указан файл
+if [ $# -eq 0 ]; then
+    echo "Собрано: ./odinc. Для запуска: bash run.sh test.odin [-x|-d]"
+    exit 0
 fi
+file="$1"; shift
+./odinc "$@" "$file"
