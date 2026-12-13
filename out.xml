@@ -1,99 +1,22 @@
 Program package=main
-├── ProcDecl
-│   ├── names
-│   │   └── name text=noop
-│   ├── params
-│   │   └── Field
-│   │       ├── names
-│   │       │   └── name text=a
-│   │       └── type
-│   │           └── BaseType name=int
-│   └── Block
-├── ProcDecl
-│   ├── names
-│   │   └── name text=sum
-│   ├── params
-│   │   ├── Field
-│   │   │   ├── names
-│   │   │   │   └── name text=a
-│   │   │   └── type
-│   │   │       └── BaseType name=int
-│   │   └── Field
-│   │       ├── names
-│   │       │   └── name text=b
-│   │       └── type
-│   │           └── BaseType name=int
-│   ├── results
-│   │   └── BaseType name=int
-│   └── Block
-│       └── Return
-│           └── Id name=a
-├── ConstDecl
-│   ├── names
-│   │   └── name text=Pair
-│   └── typeValue
-│       └── StructType
-│           ├── Field
-│           │   ├── names
-│           │   │   └── name text=x
-│           │   └── type
-│           │       └── BaseType name=int
-│           └── Field
-│               ├── names
-│               │   └── name text=y
-│               └── type
-│                   └── BaseType name=int
-├── ConstDecl
-│   ├── names
-│   │   └── name text=Vector2
-│   └── typeValue
-│       └── StructType
-│           └── Field
-│               ├── names
-│               │   ├── name text=x
-│               │   └── name text=y
-│               └── type
-│                   └── BaseType name=f32
-├── ConstDecl
-│   ├── names
-│   │   └── name text=Entity
-│   └── typeValue
-│       └── StructType
-│           ├── Field
-│           │   ├── names
-│           │   │   └── name text=id
-│           │   └── type
-│           │       └── BaseType name=int
-│           └── Field
-│               ├── names
-│               │   └── name text=position
-│               └── type
-│                   └── NamedType name=Vector2
 └── ProcDecl
     ├── names
     │   └── name text=main
     └── Block
         ├── VarDecl inferred=true
         │   ├── names
-        │   │   └── name text=x
+        │   │   └── name text=c
         │   └── values
-        │       └── Binary op=+
-        │           ├── Int value=3
-        │           └── Int value=4
-        ├── ConstDecl
+        │       └── Bool value=true
+        ├── VarDecl inferred=true
         │   ├── names
         │   │   └── name text=a
         │   └── values
-        │       └── String value=no
-        ├── ConstDecl
-        │   ├── names
-        │   │   └── name text=b
-        │   └── values
-        │       └── String value=op
+        │       └── Unary op=!
+        │           └── Id name=c
         └── VarDecl inferred=true
             ├── names
-            │   └── name text=z
+            │   └── name text=b
             └── values
-                └── Binary op=+
-                    ├── Int value=10
-                    └── Int value=4
+                └── Unary op=+
+                    └── Int value=1
