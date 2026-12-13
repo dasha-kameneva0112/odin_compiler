@@ -5,10 +5,7 @@
 
 Program *root = nullptr;
 
-/* ============================================================
- *  Xml - сборка дерева и вывод в разных форматах
- * ============================================================ */
-
+// Xml - сборка дерева и вывод в разных форматах
 Xml::Xml() : super(new TNode()) { stack.push_back(super); }
 
 static void free_tree(Xml::TNode *n)
@@ -41,8 +38,8 @@ void Xml::leaf(const std::string &tag, const Node *n, const Attrs &a)
 
 void Xml::close() { stack.pop_back(); }
 
-/* ---------- экранирование ---------- */
 
+// экранирование 
 static std::string esc(const std::string &s)
 {
     std::string r;
@@ -60,12 +57,12 @@ static std::string esc(const std::string &s)
     return r;
 }
 
-/* подпись узла для текстового дерева и DOT: Tag key=value key=value */
+// подпись узла для текстового дерева и DOT: Tag key=value key=value 
 static std::string label(const Xml::TNode *t)
 {
     std::string r = t->tag;
     for (const auto &p : t->attrs) {
-        if (p.second == "false") continue;          /* булевы "нет" - шум */
+        if (p.second == "false") continue;  // булевы "нет" - шум 
         std::string v;
         for (char c : p.second) {
             if (c == '\n') v += "\\n";
@@ -77,8 +74,8 @@ static std::string label(const Xml::TNode *t)
     return r;
 }
 
-/* ---------- XML ---------- */
 
+// XML  
 static void write_xml(std::ostream &out, const Xml::TNode *t, int depth)
 {
     std::string pad(depth * 2, ' ');
@@ -91,24 +88,24 @@ static void write_xml(std::ostream &out, const Xml::TNode *t, int depth)
     out << pad << "</" << t->tag << ">\n";
 }
 
-/* ---------- дерево в терминале ---------- */
 
+// дерево в терминале  
 static void write_tree(std::ostream &out, const Xml::TNode *t, const std::string &prefix, bool isLast, bool isRoot)
 {
     if (isRoot) {
         out << label(t) << '\n';
     } else {
-        out << prefix << (isLast ? "\xE2\x94\x94\xE2\x94\x80\xE2\x94\x80 "     /* └── */
-                                 : "\xE2\x94\x9C\xE2\x94\x80\xE2\x94\x80 ")    /* ├── */
+        out << prefix << (isLast ? "\xE2\x94\x94\xE2\x94\x80\xE2\x94\x80 "     // └── 
+                                 : "\xE2\x94\x9C\xE2\x94\x80\xE2\x94\x80 ")    // ├── 
             << label(t) << '\n';
     }
-    std::string childPrefix = isRoot ? "" : prefix + (isLast ? "    " : "\xE2\x94\x82   ");  /* │   */
+    std::string childPrefix = isRoot ? "" : prefix + (isLast ? "    " : "\xE2\x94\x82   ");  // │   
     for (size_t i = 0; i < t->kids.size(); i++)
         write_tree(out, t->kids[i], childPrefix, i + 1 == t->kids.size(), false);
 }
 
-/* ---------- DOT (Graphviz) ---------- */
 
+// DOT (Graphviz)  
 static std::string dot_esc(const std::string &s)
 {
     std::string r;
@@ -124,7 +121,7 @@ static void write_dot(std::ostream &out, const Xml::TNode *t, int &counter, int 
 {
     int id = counter++;
     out << "  n" << id << " [label=\"" << dot_esc(label(t)) << "\"";
-    if (!t->line) out << ", style=dashed, shape=ellipse";      /* служебные группы */
+    if (!t->line) out << ", style=dashed, shape=ellipse";      // служебные группы 
     out << "];\n";
     if (parent >= 0) out << "  n" << parent << " -> n" << id << ";\n";
     for (const Xml::TNode *k : t->kids) write_dot(out, k, counter, id);
@@ -157,13 +154,10 @@ void print_tree(std::ostream &out, const Node *r, Format fmt)
     x.write(out, fmt);
 }
 
-/* ============================================================
- *  Вспомогательные функции вывода
- * ============================================================ */
-
+// Вспомогательные функции вывода
 static void opt(Xml &x, const Node *n) { if (n) n->print(x); }
 
-/* вложенная секция: <name> ... </name>, пропускается, если список пуст */
+// вложенная секция: <name> ... </name>, пропускается, если список пуст 
 template <class T>
 static void group(Xml &x, const char *name, const std::vector<T *> &v)
 {
@@ -194,10 +188,7 @@ static void namegroup(Xml &x, const char *name, const NameList &v)
     x.close();
 }
 
-/* ============================================================
- *  Типы
- * ============================================================ */
-
+// Типы
 void NamedType::print(Xml &x) const { x.leaf("NamedType", this, {{"name", name}}); }
 void BaseType::print(Xml &x) const  { x.leaf("BaseType", this, {{"name", name}}); }
 
@@ -240,10 +231,8 @@ void EnumType::print(Xml &x) const
     x.close();
 }
 
-/* ============================================================
- *  Выражения
- * ============================================================ */
 
+// Выражения
 void IdExpr::print(Xml &x) const    { x.leaf("Id", this, {{"name", name}}); }
 void IntLit::print(Xml &x) const    { x.leaf("Int", this, {{"value", std::to_string(value)}}); }
 void RuneLit::print(Xml &x) const   { x.leaf("Rune", this, {{"value", std::to_string(value)}}); }
@@ -357,7 +346,11 @@ void ArrayLit::print(Xml &x) const
 
 void LitElem::print(Xml &x) const
 {
-    if (name.empty()) { opt(x, value); return; }     /* безымянный элемент - просто значение */
+    if (name.empty()) { 
+        opt(x, value); 
+        return; 
+    }  // безымянный элемент - просто значение 
+
     x.open("Named", this, {{"name", name}});
     opt(x, value);
     x.close();
@@ -371,10 +364,8 @@ void StructLit::print(Xml &x) const
     x.close();
 }
 
-/* ============================================================
- *  Операторы
- * ============================================================ */
 
+// Операторы
 void BlockStmt::print(Xml &x) const
 {
     x.open("Block", this);
@@ -428,8 +419,7 @@ void ForInStmt::print(Xml &x) const
 
 void CaseClause::print(Xml &x) const
 {
-    x.open("Case", this, {{"default", values.empty() ? "true" : "false"},
-                          {"fallthrough", fallsThrough ? "true" : "false"}});
+    x.open("Case", this, {{"default", values.empty() ? "true" : "false"}, {"fallthrough", fallsThrough ? "true" : "false"}});
     group(x, "values", values);
     group(x, "body", body);
     x.close();
@@ -446,7 +436,10 @@ void SwitchStmt::print(Xml &x) const
 
 void ReturnStmt::print(Xml &x) const
 {
-    if (values.empty()) { x.leaf("Return", this); return; }
+    if (values.empty()) { 
+        x.leaf("Return", this); 
+        return; 
+    }
     x.open("Return", this);
     for (const Expr *e : values) opt(x, e);
     x.close();
@@ -470,10 +463,8 @@ void BreakStmt::print(Xml &x) const       { x.leaf("Break", this); }
 void ContinueStmt::print(Xml &x) const    { x.leaf("Continue", this); }
 void FallthroughStmt::print(Xml &x) const { x.leaf("Fallthrough", this); }
 
-/* ============================================================
- *  Объявления
- * ============================================================ */
 
+// Объявления
 void VarDecl::print(Xml &x) const
 {
     x.open("VarDecl", this, {{"inferred", inferred ? "true" : "false"}});

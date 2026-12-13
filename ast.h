@@ -16,12 +16,12 @@ public:
     virtual void print(Xml &x) const = 0;  // вывод поддерева в XML
 };
 
-class TypeNode : public Node {};           /* типы: int, [3]int, struct {...} */
+class TypeNode : public Node {};           // типы: int, [3]int, struct {...} 
 class Expr     : public Node {};           
 class Stmt     : public Node {};           
-class Decl     : public Stmt {};           /* объявления */
+class Decl     : public Stmt {};           // объявления 
 
-/* задать положение узла */
+// задать положение узла 
 template <class T> T *at(T *n, int line, int col) { n->line = line; n->col = col; return n; }
 
 typedef std::vector<std::string> NameList;
@@ -38,7 +38,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* int, f32, f64, bool, string, rune */
+// int, f32, f64, bool, string, rune 
 class BaseType : public TypeNode {     
 public:
     std::string name;
@@ -48,7 +48,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* [N]T  [?]T  []T  [dynamic]T */
+// [N]T  [?]T  []T  [dynamic]T 
 class ArrayType : public TypeNode {              
 public:
     enum Kind { Fixed, Inferred, Slice, Dynamic };
@@ -63,7 +63,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* a, b: int  /  using e: Entity */
+// a, b: int  /  using e: Entity 
 class Field : public Node {                      
 public: 
     // поле структуры или параметр процедуры 
@@ -87,7 +87,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* Green  /  Green = 2 */
+// Green  /  Green = 2 
 class EnumItem : public Node {                   
 public:
     std::string name;
@@ -137,7 +137,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* 3.5i, 2j, 1k */
+// 3.5i, 2j, 1k 
 class ImagLit : public Expr {                    
 public:
     double value;
@@ -152,7 +152,7 @@ public:
 class StringLit : public Expr {
 public:
     std::string value;
-    bool raw;   /* `...` */
+    bool raw;   // `...` 
     StringLit(std::string v, bool r) {
         value = std::move(v);
         raw = r; 
@@ -179,9 +179,9 @@ public:
 };
 
 class NilLit : public Expr   { public: void print(Xml &x) const override; };
-class UndefLit : public Expr { public: void print(Xml &x) const override; };   /* --- */
+class UndefLit : public Expr { public: void print(Xml &x) const override; };   // --- 
 
-/* + - ! auto_cast */
+// + - ! auto_cast 
 class UnaryExpr : public Expr {                  
 public:
     std::string op;
@@ -193,7 +193,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* + - * / % %% < > == != <= >= && || or_else .. ..< ..= */
+// + - * / % %% < > == != <= >= && || or_else .. ..< ..= 
 class BinaryExpr : public Expr {                
 public:
     std::string op;
@@ -206,7 +206,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* c ? a : b   /   a if c else b */
+// c ? a : b   /   a if c else b 
 class TernaryExpr : public Expr {               
 public:
     Expr *cond, *thenExpr, *elseExpr;
@@ -220,7 +220,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* e or_return / or_break / or_continue */
+// e or_return / or_break / or_continue 
 class PostfixExpr : public Expr {                
 public:
     std::string op;
@@ -232,7 +232,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* f(a, b) */
+// f(a, b) 
 class CallExpr : public Expr {                   
 public:
     Expr *callee;
@@ -244,7 +244,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* int(x), f64(x) - приведение базовым типом */
+// int(x), f64(x) - приведение базовым типом 
 class ConvExpr : public Expr {                   
 public:
     BaseType *type;
@@ -256,7 +256,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* cast(T) e */
+// cast(T) e 
 class CastExpr : public Expr {                   
 public:
     TypeNode *type;
@@ -268,7 +268,7 @@ public:
     void print(Xml &x) const override;
 };
 
- /* a[i] */
+// a[i] 
 class IndexExpr : public Expr {                 
 public:
     Expr *base, *index;
@@ -279,7 +279,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* a.b */
+// a.b 
 class SelectorExpr : public Expr {               
 public:
     Expr *base;
@@ -291,7 +291,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* .Red */
+// .Red 
 class ImplicitSelExpr : public Expr {           
 public:
     std::string name;
@@ -301,7 +301,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* {1, 2, 3} - вложенный/безымянный список значений */
+// {1, 2, 3} - вложенный/безымянный список значений 
 class InitList : public Expr {                  
 public:
     ExprList elems;
@@ -311,7 +311,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* [3]int{1, 2, 3} */
+// [3]int{1, 2, 3} 
 class ArrayLit : public Expr {                   
 public:
     TypeNode *type;
@@ -323,10 +323,10 @@ public:
     void print(Xml &x) const override;
 };
 
-/* x = 1  или просто 1 */
+// x = 1  или просто 1 
 class LitElem : public Node {                    
 public:
-    std::string name; /* будет пусто, если элемент без имени */
+    std::string name; // будет пусто, если элемент без имени 
     Expr *value;
     LitElem(std::string n, Expr *v) {
         name = std::move(n); 
@@ -335,10 +335,10 @@ public:
     void print(Xml &x) const override;
 };
 
-/* Pair{x = 1, y = 2}, pkg.Pair{} */
+// Pair{x = 1, y = 2}, pkg.Pair{} 
 class StructLit : public Expr {                  
 public:
-    Expr *type;       /* IdExpr или SelectorExpr */
+    Expr *type;       // IdExpr или SelectorExpr 
     std::vector<LitElem *> elems;
     StructLit(Expr *t, std::vector<LitElem *> e) { 
         type = t; 
@@ -382,10 +382,10 @@ public:
 
 class IfStmt : public Stmt {
 public:
-    Stmt *init;   /* if x := f(); x > 0 - может быть nullptr */
+    Stmt *init;   // if x := f(); x > 0 - может быть nullptr 
     Expr *cond;
     BlockStmt *thenBlock;
-    Stmt *elseStmt;   /* BlockStmt, IfStmt или nullptr */
+    Stmt *elseStmt;   // BlockStmt, IfStmt или nullptr 
     IfStmt(Stmt *i, Expr *c, BlockStmt *t, Stmt *e) {
         init = i; 
         cond = c; 
@@ -395,13 +395,13 @@ public:
     void print(Xml &x) const override;
 };
 
-/* for init; cond; post  /  for cond  /  for */
+// for init; cond; post  /  for cond  /  for 
 class ForStmt : public Stmt {                    
 public:
     Stmt *init;
     Expr *cond;
     Stmt *post;
-    Stmt *body;   /* BlockStmt или одиночный оператор после do */
+    Stmt *body;   // BlockStmt или одиночный оператор после do 
     ForStmt(Stmt *i, Expr *c, Stmt *p, Stmt *b) {
         init = i; 
         cond = c; 
@@ -411,7 +411,7 @@ public:
     void print(Xml &x) const override;
 };
 
- /* for a, b in expr */
+ // for a, b in expr 
 class ForInStmt : public Stmt {                 
 public:
     ExprList vars;
@@ -427,7 +427,7 @@ public:
 
 class CaseClause : public Node {
 public:
-    ExprList values;  /* пусто = default-ветка (case:) */
+    ExprList values;  // пусто = default-ветка (case:) 
     StmtList body;
     bool fallsThrough;
     CaseClause(ExprList v, StmtList b, bool f) {
@@ -441,7 +441,7 @@ public:
 class SwitchStmt : public Stmt {
 public:
     Stmt *init;
-    Expr *tag;  /* может быть nullptr */
+    Expr *tag;  // может быть nullptr 
     std::vector<CaseClause *> cases;
     SwitchStmt(Stmt *i, Expr *t, std::vector<CaseClause *> c) {
         init = i; 
@@ -484,13 +484,13 @@ class FallthroughStmt : public Stmt { public: void print(Xml &x) const override;
 
 
 // Объявления
-/* x: int = 5 ; x := 5 ; a, b := 1, 2 */
+// x: int = 5 ; x := 5 ; a, b := 1, 2 
 class VarDecl : public Decl {                    
 public:
     NameList names;
-    TypeNode *type;    /* nullptr при := */
+    TypeNode *type;    // nullptr при := 
     ExprList values;   
-    bool inferred;     /* true для := */
+    bool inferred;     // true для := 
     VarDecl(NameList n, TypeNode *t, ExprList v, bool inf) {
         names = std::move(n);
         type = t;
@@ -500,13 +500,13 @@ public:
     void print(Xml &x) const override;
 };
 
-/* A :: 1 ; A: int : 1 ; Vec :: struct {...} */
+// A :: 1 ; A: int : 1 ; Vec :: struct {...} 
 class ConstDecl : public Decl {                  
 public:
     NameList names;
-    TypeNode *type;   /* явный тип константы (A: int : 1) или nullptr */
+    TypeNode *type;   // явный тип константы (A: int : 1) или nullptr 
     ExprList values;  
-    TypeNode *typeValue;  /* Vec :: struct {...} - константа-тип, иначе nullptr */
+    TypeNode *typeValue;  // Vec :: struct {...} - константа-тип, иначе nullptr 
     ConstDecl(NameList n, TypeNode *t, ExprList v, TypeNode *tv) {
         names = std::move(n);
         type = t; 
@@ -516,7 +516,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* main :: proc() {...} */
+// main :: proc() {...} 
 class ProcDecl : public Decl {                   
 public:
     NameList names;
@@ -532,7 +532,7 @@ public:
     void print(Xml &x) const override;
 };
 
-/* foo :: proc { foo_int, foo_str } */
+// foo :: proc { foo_int, foo_str } 
 class ProcGroupDecl : public Decl {              
 public:
     NameList names;
@@ -544,10 +544,10 @@ public:
     void print(Xml &x) const override;
 };
 
-/* import fmt "core:fmt" */
+// import fmt "core:fmt" 
 class ImportDecl : public Decl {                 
 public:
-    std::string alias;    /* пусто, если нет */
+    std::string alias;    // пусто, если нет 
     std::string path;
     ImportDecl(std::string a, std::string p) {
         alias = std::move(a);
@@ -570,18 +570,18 @@ public:
 
 
 // Вывод дерева
-/* Формат вывода дерева */
+// Формат вывода дерева 
 enum class Format { Tree, Xml, Dot };
 
 /* Класс-«сборщик»: узлы при печати вызывают open/leaf/close, а Xml запоминает
-   получившееся дерево. Показать его можно в любом формате */
+   получившееся дерево. Показать его можно в любом формате  */
 class Xml {
 public:
     typedef std::vector<std::pair<std::string, std::string> > Attrs;
     struct TNode {
         std::string tag;
         Attrs attrs;
-        int line = 0;                 /* 0 - служебная группа (names, args ...) */
+        int line = 0;   // 0 - служебная группа (names, args ...) 
         std::vector<TNode *> kids;
     };
 
@@ -592,13 +592,13 @@ public:
     void close();
     void write(std::ostream &out, Format fmt) const;
 private:
-    TNode *super;                     /* невидимый корень */
+    TNode *super;    // невидимый корень 
     std::vector<TNode *> stack;
     TNode *add(const std::string &tag, const Node *n, const Attrs &a);
 };
 
 void print_tree(std::ostream &out, const Node *root, Format fmt = Format::Tree);
 
-extern Program *root;     /* корень дерева, заполняется парсером */
+extern Program *root;   // корень дерева, заполняется парсером 
 
 #endif
