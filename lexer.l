@@ -1,4 +1,5 @@
 %option noyywrap
+%option nounput
 %option never-interactive
 
 %x ST_COMMENT
