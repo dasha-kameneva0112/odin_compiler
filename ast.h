@@ -13,7 +13,7 @@ class Node {
 public:
     int line = 0, col = 0;                 
     virtual ~Node() = default;
-    virtual void print(Xml &x) const = 0;  // вывод поддерева в XML
+    virtual void print(Xml &x) const = 0;  // добавить поддерево в сборщик Xml
 };
 
 class TypeNode : public Node {};           // типы: int, [3]int, struct {...} 
@@ -143,7 +143,7 @@ public:
     double value;
     char unit;
     ImagLit(double v, char u) {
-        value = v, 
+        value = v;
         unit = u;
     }
     void print(Xml &x) const override;
@@ -569,35 +569,38 @@ public:
 
 
 
-// Вывод дерева
-// Формат вывода дерева 
-enum class Format { Tree, Xml, Dot };
-
+// Вывод дерева в DOT (Graphviz)
 /* Класс-«сборщик»: узлы при печати вызывают open/leaf/close, а Xml запоминает
-   получившееся дерево. Показать его можно в любом формате  */
+   получившееся дерево. Потом оно выводится в формате DOT */
 class Xml {
 public:
     typedef std::vector<std::pair<std::string, std::string> > Attrs;
     struct TNode {
         std::string tag;
+        std::string edgeLabel; // подпись на стрелке от родителя
         Attrs attrs;
-        int line = 0;   // 0 - служебная группа (names, args ...) 
+        bool group = false;   // служебная группа (names, args ...)
         std::vector<TNode *> kids;
     };
 
     Xml();
     ~Xml();
-    void open(const std::string &tag, const Node *n = nullptr, const Attrs &a = Attrs());
-    void leaf(const std::string &tag, const Node *n = nullptr, const Attrs &a = Attrs());
+    Xml(const Xml &) = delete;
+    Xml &operator=(const Xml &) = delete;
+    void open(const std::string &tag, const Node *n = nullptr, const Attrs &a = Attrs(), const std::string &edge = "");
+    void leaf(const std::string &tag, const Node *n = nullptr, const Attrs &a = Attrs(), const std::string &edge = "");
     void close();
-    void write(std::ostream &out, Format fmt) const;
-private:
-    TNode *super;    // невидимый корень 
-    std::vector<TNode *> stack;
-    TNode *add(const std::string &tag, const Node *n, const Attrs &a);
+    void write(std::ostream &out) const;   // вывод в формате DOT
+    void nextEdge(const std::string &e) { pendingEdge = e; }
+
+    private:
+        std::string pendingEdge;
+        TNode *super;
+        std::vector<TNode *> stack;
+        TNode *add(const std::string &tag, const Attrs &a, const std::string &edge = "");
 };
 
-void print_tree(std::ostream &out, const Node *root, Format fmt = Format::Tree);
+void print_tree(std::ostream &out, const Node *root);
 
 extern Program *root;   // корень дерева, заполняется парсером 
 

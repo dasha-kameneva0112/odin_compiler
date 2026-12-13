@@ -1,6 +1,6 @@
 #include "ast.h"
 
-#include <iostream>
+#include <ostream>
 #include <sstream>
 
 Program *root = nullptr;
@@ -16,93 +16,34 @@ static void free_tree(Xml::TNode *n)
 
 Xml::~Xml() { free_tree(super); }
 
-Xml::TNode *Xml::add(const std::string &tag, const Node *n, const Attrs &a)
+Xml::TNode *Xml::add(const std::string &tag, const Attrs &a, const std::string &edge)
 {
     TNode *t = new TNode();
     t->tag = tag;
+    if (!edge.empty()) {
+        t->edgeLabel = edge;
+    } else if (!pendingEdge.empty()) {
+        t->edgeLabel = pendingEdge;
+        pendingEdge.clear();
+    }
     t->attrs = a;
-    t->line = n ? n->line : 0;
     stack.back()->kids.push_back(t);
     return t;
 }
 
-void Xml::open(const std::string &tag, const Node *n, const Attrs &a)
+void Xml::open(const std::string &tag, const Node *n, const Attrs &a, const std::string &edge)
 {
-    stack.push_back(add(tag, n, a));
+    TNode *t = add(tag, a, edge);
+    t->group = (n == nullptr);   // open без узла - служебная группа
+    stack.push_back(t);
 }
 
-void Xml::leaf(const std::string &tag, const Node *n, const Attrs &a)
+void Xml::leaf(const std::string &tag, const Node *, const Attrs &a, const std::string &edge)
 {
-    add(tag, n, a);
+    add(tag, a, edge);
 }
 
 void Xml::close() { stack.pop_back(); }
-
-
-// экранирование 
-static std::string esc(const std::string &s)
-{
-    std::string r;
-    for (char c : s) {
-        switch (c) {
-        case '<':  r += "&lt;";   break;
-        case '>':  r += "&gt;";   break;
-        case '&':  r += "&amp;";  break;
-        case '"':  r += "&quot;"; break;
-        case '\n': r += "&#10;";  break;
-        case '\t': r += "&#9;";   break;
-        default:   r += c;
-        }
-    }
-    return r;
-}
-
-// подпись узла для текстового дерева и DOT: Tag key=value key=value 
-static std::string label(const Xml::TNode *t)
-{
-    std::string r = t->tag;
-    for (const auto &p : t->attrs) {
-        if (p.second == "false") continue;  // булевы "нет" - шум 
-        std::string v;
-        for (char c : p.second) {
-            if (c == '\n') v += "\\n";
-            else if (c == '\t') v += "\\t";
-            else v += c;
-        }
-        r += ' ' + p.first + '=' + v;
-    }
-    return r;
-}
-
-
-// XML  
-static void write_xml(std::ostream &out, const Xml::TNode *t, int depth)
-{
-    std::string pad(depth * 2, ' ');
-    out << pad << '<' << t->tag;
-    for (const auto &p : t->attrs) out << ' ' << p.first << "=\"" << esc(p.second) << '"';
-    if (t->line) out << " line=\"" << t->line << '"';
-    if (t->kids.empty()) { out << "/>\n"; return; }
-    out << ">\n";
-    for (const Xml::TNode *k : t->kids) write_xml(out, k, depth + 1);
-    out << pad << "</" << t->tag << ">\n";
-}
-
-
-// дерево в терминале  
-static void write_tree(std::ostream &out, const Xml::TNode *t, const std::string &prefix, bool isLast, bool isRoot)
-{
-    if (isRoot) {
-        out << label(t) << '\n';
-    } else {
-        out << prefix << (isLast ? "\xE2\x94\x94\xE2\x94\x80\xE2\x94\x80 "     // └── 
-                                 : "\xE2\x94\x9C\xE2\x94\x80\xE2\x94\x80 ")    // ├── 
-            << label(t) << '\n';
-    }
-    std::string childPrefix = isRoot ? "" : prefix + (isLast ? "    " : "\xE2\x94\x82   ");  // │   
-    for (size_t i = 0; i < t->kids.size(); i++)
-        write_tree(out, t->kids[i], childPrefix, i + 1 == t->kids.size(), false);
-}
 
 
 // DOT (Graphviz)  
@@ -117,73 +58,122 @@ static std::string dot_esc(const std::string &s)
     return r;
 }
 
-static void write_dot(std::ostream &out, const Xml::TNode *t, int &counter, int parent)
+static std::string attr(const Xml::TNode *t, const char *key)
+{
+    for (const auto &p : t->attrs) if (p.first == key) return p.second;
+    return "";
+}
+
+// короткая подпись узла в DOT: только смысл (5, >, print, If else ...)
+static std::string dot_text(const Xml::TNode *t)
+{
+    const std::string &g = t->tag;
+    if (g == "Id" || g == "NamedType" || g == "BaseType") return attr(t, "name");
+    if (g == "name")      return attr(t, "text");
+    if (g == "Int" || g == "Float" || g == "Rune" || g == "Bool") return attr(t, "value");
+    if (g == "Imag")      return attr(t, "value") + attr(t, "unit");
+    if (g == "String")    return attr(t, "raw") == "true" ? "`" + attr(t, "value") + "`"
+                                                          : "\"" + attr(t, "value") + "\"";
+    if (g == "Nil")       return "nil";
+    if (g == "Undef")     return "---";
+    if (g == "Unary" || g == "Binary" || g == "Postfix" || g == "Assign") return attr(t, "op");
+    if (g == "Selector")  return "." + attr(t, "name");
+    if (g == "ImplicitSel") return "." + attr(t, "name");
+    if (g == "Ternary")   return attr(t, "style") == "if" ? "if else" : "?:";
+    if (g == "Call")      return "Call";
+    if (g == "Conv")      return "Conversion";
+    if (g == "Named")     return attr(t, "name") + " =";
+    if (g == "EnumItem")  return attr(t, "name");
+    if (g == "VarDecl")   return attr(t, "inferred") == "true" ? "Var :=" : "Var";
+    if (g == "ConstDecl") return "Const";
+    if (g == "Import")    return "import " + attr(t, "alias") + (attr(t, "alias").empty() ? "" : " ") + attr(t, "path");
+    if (g == "If") {
+        for (const Xml::TNode *k : t->kids) if (k->tag == "else") return "If else";
+        return "If";
+    }
+    if (g == "Case")      return attr(t, "default") == "true" ? "default" : "case";
+    if (g == "ArrayType") return "[" + attr(t, "kind") + "]";
+    return g;
+}
+
+static void write_dot(std::ostream &out, const Xml::TNode *t, int &counter, int parent, const std::string &edge)
 {
     int id = counter++;
-    out << "  n" << id << " [label=\"" << dot_esc(label(t)) << "\"";
-    if (!t->line) out << ", style=dashed, shape=ellipse";      // служебные группы 
-    out << "];\n";
-    if (parent >= 0) out << "  n" << parent << " -> n" << id << ";\n";
-    for (const Xml::TNode *k : t->kids) write_dot(out, k, counter, id);
+    out << "  n" << id << " [label=\"" << dot_esc(dot_text(t)) << "\", shape=ellipse];\n";
+    if (parent >= 0) {
+        out << "  n" << parent << " -> n" << id;
+        if (!edge.empty()) out << " [label=\"" << dot_esc(edge) << "\"]";
+        out << ";\n";
+    }
+    for (const Xml::TNode *k : t->kids) {
+        if (!k->group) {                       // обычный потомок: подпись - его собственная
+            write_dot(out, k, counter, id, k->edgeLabel);
+            continue;
+        }
+        // служебная группа не рисуется: её элементы цепляются прямо к родителю
+        const std::string &role = k->edgeLabel.empty() ? k->tag : k->edgeLabel;
+        for (const Xml::TNode *gk : k->kids) {
+            std::string e = role;
+            if (k->kids.size() > 1 && !gk->edgeLabel.empty()) e += "[" + gk->edgeLabel + "]";
+            write_dot(out, gk, counter, id, e);
+        }
+    }
 }
 
-void Xml::write(std::ostream &out, Format fmt) const
+void Xml::write(std::ostream &out) const
 {
-    switch (fmt) {
-    case Format::Xml:
-        out << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        for (const TNode *k : super->kids) write_xml(out, k, 0);
-        break;
-    case Format::Tree:
-        for (const TNode *k : super->kids) write_tree(out, k, "", true, true);
-        break;
-    case Format::Dot: {
-        out << "digraph AST {\n  node [shape=box, fontname=\"Helvetica\"];\n";
-        int counter = 0;
-        for (const TNode *k : super->kids) write_dot(out, k, counter, -1);
-        out << "}\n";
-        break;
-    }
-    }
+    out << "digraph AST {\n  node [shape=box, fontname=\"Helvetica\"];\n";
+    int counter = 0;
+    for (const TNode *k : super->kids) write_dot(out, k, counter, -1, "");
+    out << "}\n";
 }
 
-void print_tree(std::ostream &out, const Node *r, Format fmt)
+void print_tree(std::ostream &out, const Node *r)
 {
     Xml x;
     if (r) r->print(x);
-    x.write(out, fmt);
+    x.write(out);
 }
 
 // Вспомогательные функции вывода
-static void opt(Xml &x, const Node *n) { if (n) n->print(x); }
+static void opt(Xml &x, const Node *n, const std::string &edge = "")
+{
+    if (!n) return;
+    if (!edge.empty()) x.nextEdge(edge);
+    n->print(x);
+}
 
 // вложенная секция: <name> ... </name>, пропускается, если список пуст 
 template <class T>
-static void group(Xml &x, const char *name, const std::vector<T *> &v)
+static void group(Xml &x, const char *name, const std::vector<T *> &v, const std::string &edge = "")
 {
     if (v.empty()) return;
-    x.open(name);
-    for (const T *p : v) opt(x, p);
+    x.open(name, nullptr, {}, edge);
+    for (size_t i = 0; i < v.size(); i++) {
+        opt(x, v[i], std::to_string(i));
+    }
     x.close();
 }
 
-static void group1(Xml &x, const char *name, const Node *n)
+static void group1(Xml &x, const char *name, const Node *n, const std::string &edge = "")
 {
     if (!n) return;
-    x.open(name);
+    x.open(name, nullptr, {}, edge);
     n->print(x);
     x.close();
 }
 
 static void names(Xml &x, const char *tag, const NameList &v)
 {
-    for (const auto &s : v) x.leaf(tag, nullptr, {{"text", s}});
+    for (size_t i = 0; i < v.size(); i++) {
+        x.leaf(tag, nullptr, {{"text", v[i]}}, std::to_string(i));
+    }
 }
 
-static void namegroup(Xml &x, const char *name, const NameList &v)
+static void namegroup(Xml &x, const char *name, const NameList &v, const std::string &edge = "")
 {
     if (v.empty()) return;
-    x.open(name);
+    x.open(name, nullptr, {}, edge);
     names(x, "name", v);
     x.close();
 }
@@ -242,13 +232,13 @@ void UndefLit::print(Xml &x) const  { x.leaf("Undef", this); }
 
 void FloatLit::print(Xml &x) const
 {
-    std::ostringstream s; s << value;
+    std::ostringstream s; s.precision(17); s << value;
     x.leaf("Float", this, {{"value", s.str()}});
 }
 
 void ImagLit::print(Xml &x) const
 {
-    std::ostringstream s; s << value;
+    std::ostringstream s; s.precision(17); s << value;
     x.leaf("Imag", this, {{"value", s.str()}, {"unit", std::string(1, unit)}});
 }
 
@@ -260,15 +250,15 @@ void StringLit::print(Xml &x) const
 void UnaryExpr::print(Xml &x) const
 {
     x.open("Unary", this, {{"op", op}});
-    opt(x, operand);
+    opt(x, operand, "operand");
     x.close();
 }
 
 void BinaryExpr::print(Xml &x) const
 {
     x.open("Binary", this, {{"op", op}});
-    opt(x, left);
-    opt(x, right);
+    opt(x, left, "left");
+    opt(x, right, "right");
     x.close();
 }
 
@@ -369,7 +359,7 @@ void StructLit::print(Xml &x) const
 void BlockStmt::print(Xml &x) const
 {
     x.open("Block", this);
-    for (const Stmt *s : stmts) opt(x, s);
+    for (size_t i = 0; i < stmts.size(); i++) opt(x, stmts[i], std::to_string(i));
     x.close();
 }
 
@@ -391,10 +381,10 @@ void AssignStmt::print(Xml &x) const
 void IfStmt::print(Xml &x) const
 {
     x.open("If", this);
-    group1(x, "init", init);
-    group1(x, "cond", cond);
-    group1(x, "then", thenBlock);
-    group1(x, "else", elseStmt);
+    group1(x, "init", init, "init");
+    group1(x, "cond", cond, "cond");
+    group1(x, "then", thenBlock, "then");
+    group1(x, "else", elseStmt, "else");
     x.close();
 }
 
@@ -468,9 +458,9 @@ void FallthroughStmt::print(Xml &x) const { x.leaf("Fallthrough", this); }
 void VarDecl::print(Xml &x) const
 {
     x.open("VarDecl", this, {{"inferred", inferred ? "true" : "false"}});
-    namegroup(x, "names", names);
-    group1(x, "type", type);
-    group(x, "values", values);
+    namegroup(x, "names", names, "names");
+    group1(x, "type", type, "type");
+    group(x, "values", values, "values");
     x.close();
 }
 

@@ -646,7 +646,7 @@ template <class T> static  vector<T> take( vector<T> *p) {
 }
 
 template <class T> static  vector<T> *new_list(T x) {
-     vector<T> *v = new  vector<T>();
+    vector<T> *v = new  vector<T>();
     v->push_back(x);
     return v;
 }
@@ -703,34 +703,21 @@ void yyerror(const char *s) {
 }
 
 int main(int argc, char **argv) {
-    Format fmt = Format::Tree;           // по умолчанию - дерево в терминале 
-    const char *file = nullptr;
-
-    for (int i = 1; i < argc; i++) {
-         string a = argv[i];
-        if (a == "-x")      fmt = Format::Xml;     // XML
-        else if (a == "-d") fmt = Format::Dot;     // DOT для Graphviz
-        else if (a == "-t") fmt = Format::Tree;    // дерево в терминале
-        else                file = argv[i];
-    }
-    if (!file) {
-        fprintf(stderr, "Usage: %s [-t | -x | -d] <file>\n"
-                        "  -t  tree in terminal (default)\n"
-                        "  -x  XML\n"
-                        "  -d  DOT (Graphviz)\n", argv[0]);
+    if (argc != 2) {
+        fprintf(stderr, "Usage: %s <file>\n", argv[0]);
         return 1;
     }
 
-    yyin = fopen(file, "r");
+    yyin = fopen(argv[1], "r");
     if (!yyin) {
-        perror(file);
+        perror(argv[1]);
         return 1;
     }
 
     int r = yyparse();
     fclose(yyin);
     if (r == 0) {
-        print_tree( cout, root, fmt);
+        print_tree(cout, root); // DOT для Graphviz
         fprintf(stderr, "Good\n");
     }
 
