@@ -631,11 +631,12 @@ static void nl_leave(int old) {
 
 // ------- строки и списки -------- 
 static  string str(char *s) { 
-    string r(s); 
-    free(s); 
+    string r(s);  // копируем символы
+    free(s);    // освобождаем память, выделенную лексером (strdup)
     return r;
 }
 
+//забирает содержимое списка
 template <class T> static  vector<T> take( vector<T> *p) {
     vector<T> r;
     if (p) { 
@@ -645,20 +646,23 @@ template <class T> static  vector<T> take( vector<T> *p) {
     return r;
 }
 
+//создаёт вектор из одного элемента
 template <class T> static  vector<T> *new_list(T x) {
     vector<T> *v = new  vector<T>();
     v->push_back(x);
     return v;
 }
 
+//добавляет элемент в конец вектора
 template <class T> static  vector<T> *add( vector<T> *v, T x) {
     v->push_back(x);
     return v;
 }
 
 // ------- проверки и сборка узлов -------- 
-// выражение может быть оператором, только если это вызов или or_return/or_break/or_continue 
+// выражение может быть оператором, только если это вызов - f() или or_return/or_break/or_continue 
 static bool is_stmt_expr(Expr *e) {
+    //e является вызовом функции или постфиксным выражением (f() или or_return/or_break/or_continue )
     return dynamic_cast<CallExpr *>(e) || dynamic_cast<PostfixExpr *>(e);
 }
 

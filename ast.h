@@ -6,29 +6,38 @@
 #include <utility>
 #include <vector>
 
-class Xml;
+class Xml; // предварительное объявление
 
 // Базовые классы
 class Node {
 public:
-    int line = 0, col = 0;                 
-    virtual ~Node() = default;
+    int line = 0, col = 0;                 // начало узла
+    virtual ~Node() = default;             // виртуальный деструктор
     virtual void print(Xml &x) const = 0;  // добавить поддерево в сборщик Xml
 };
 
+// Различам вид узла по типу указателя  
 class TypeNode : public Node {};           // типы: int, [3]int, struct {...} 
-class Expr     : public Node {};           
-class Stmt     : public Node {};           
+class Expr     : public Node {};           // выражения
+class Stmt     : public Node {};           // операторы
 class Decl     : public Stmt {};           // объявления 
 
-// задать положение узла 
-template <class T> T *at(T *n, int line, int col) { n->line = line; n->col = col; return n; }
+// Записывает в узел строку и столбец и возвращает тот же указатель.
+template <class T> T *at(T *n, int line, int col) { 
+    n->line = line; 
+    n->col = col; 
+    return n; 
+}
 
+// Короткие имена для часто используемых списков
 typedef std::vector<std::string> NameList;
 typedef std::vector<Expr *>      ExprList;
 typedef std::vector<Stmt *>      StmtList;
 
-// Типы
+
+
+//----------------  Типы  ------------------
+// Пользовательский тип 
 class NamedType : public TypeNode {              
 public:
     std::string name;
@@ -38,7 +47,7 @@ public:
     void print(Xml &x) const override;
 };
 
-// int, f32, f64, bool, string, rune 
+// Встроенный тип:int, f32, f64, bool, string, rune 
 class BaseType : public TypeNode {     
 public:
     std::string name;
@@ -48,10 +57,13 @@ public:
     void print(Xml &x) const override;
 };
 
-// [N]T  [?]T  []T  [dynamic]T 
+// [N]T - фиксированная длина (Fixed)
+// [?]T - длину считается по элементам (Inferred)
+// []T - срез (Slice)
+// [dynamic]T - растущий массив (Dynamic)
 class ArrayType : public TypeNode {              
 public:
-    enum Kind { Fixed, Inferred, Slice, Dynamic };
+    enum Kind { Fixed, Inferred, Slice, Dynamic };  
     Kind kind;
     Expr *len;                                  
     TypeNode *elem;
@@ -63,10 +75,9 @@ public:
     void print(Xml &x) const override;
 };
 
-// a, b: int  /  using e: Entity 
+// Поле структуры или параметр процедуры: a, b: int  /  using e: Entity
 class Field : public Node {                      
 public: 
-    // поле структуры или параметр процедуры 
     bool usingField;
     NameList names;
     TypeNode *type;
@@ -78,6 +89,7 @@ public:
     void print(Xml &x) const override;
 };
 
+// struct { ... }
 class StructType : public TypeNode {
 public:
     std::vector<Field *> fields;
@@ -87,7 +99,7 @@ public:
     void print(Xml &x) const override;
 };
 
-// Green  /  Green = 2 
+// Один элемент enum: Green  /  Green = 2
 class EnumItem : public Node {                   
 public:
     std::string name;
@@ -99,6 +111,7 @@ public:
     void print(Xml &x) const override;
 };
 
+// enum { ... }
 class EnumType : public TypeNode {
 public:
     std::vector<EnumItem *> items;
@@ -119,6 +132,7 @@ public:
     void print(Xml &x) const override;
 };
 
+// ----- Литералы  -----
 class IntLit : public Expr {
 public:
     long long value;
@@ -137,7 +151,7 @@ public:
     void print(Xml &x) const override;
 };
 
-// 3.5i, 2j, 1k 
+// мнимые: 3.5i, 2j, 1k
 class ImagLit : public Expr {                    
 public:
     double value;
@@ -152,7 +166,7 @@ public:
 class StringLit : public Expr {
 public:
     std::string value;
-    bool raw;   // `...` 
+    bool raw;   //true для `...` (без экранирования)
     StringLit(std::string v, bool r) {
         value = std::move(v);
         raw = r; 
@@ -160,9 +174,9 @@ public:
     void print(Xml &x) const override;
 };
 
-class RuneLit : public Expr {
+class RuneLit : public Expr {    // 'a'
 public:
-    unsigned value;
+    unsigned value;  // код символа
     explicit RuneLit(unsigned v) { 
         value = v; 
     }
@@ -181,6 +195,7 @@ public:
 class NilLit : public Expr   { public: void print(Xml &x) const override; };
 class UndefLit : public Expr { public: void print(Xml &x) const override; };   // --- 
 
+// ----- Операции -----
 // + - ! auto_cast 
 class UnaryExpr : public Expr {                  
 public:
