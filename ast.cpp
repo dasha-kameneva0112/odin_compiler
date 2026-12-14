@@ -3,68 +3,84 @@
 #include <ostream>
 #include <sstream>
 
-Program *root = nullptr;
+Program *root = nullptr; //корень, объявленный в ast.h через extern
 
 // Xml - сборка дерева и вывод в разных форматах
-Xml::Xml() : super(new TNode()) { stack.push_back(super); }
+Xml::Xml() : super(new TNode()) { 
+    stack.push_back(super); 
+}
 
-static void free_tree(Xml::TNode *n)
-{
+// освобождение памяти потомков, а после самого узла
+static void free_tree(Xml::TNode *n){
     for (Xml::TNode *k : n->kids) free_tree(k);
     delete n;
 }
 
-Xml::~Xml() { free_tree(super); }
+//Деструктор: освобождение памяти дерева
+Xml::~Xml() { 
+    free_tree(super); 
+}
 
-Xml::TNode *Xml::add(const std::string &tag, const Attrs &a, const std::string &edge)
-{
-    TNode *t = new TNode();
-    t->tag = tag;
-    if (!edge.empty()) {
+// Добавление узла в дерево и добавление к родителю
+Xml::TNode *Xml::add(const std::string &tag, const Attrs &a, const std::string &edge){
+    TNode *t = new TNode(); 
+    t->tag = tag;    
+    if (!edge.empty()) {   // подпись стрелки 
         t->edgeLabel = edge;
-    } else if (!pendingEdge.empty()) {
+    } else if (!pendingEdge.empty()) {  // (отложенная подпись стрелки) подпись стрелки, идущей от родителя к дочернему узлу
         t->edgeLabel = pendingEdge;
         pendingEdge.clear();
     }
     t->attrs = a;
-    stack.back()->kids.push_back(t);
+	stack.back()->kids.push_back(t); // добавление к родителю детей
     return t;
 }
 
+// Открыть узел, у которого будут дети
 void Xml::open(const std::string &tag, const Node *n, const Attrs &a, const std::string &edge)
 {
     TNode *t = add(tag, a, edge);
-    t->group = (n == nullptr);   // open без узла - служебная группа
-    stack.push_back(t);
+    t->group = (n == nullptr);   // open без узла - служебная группа (как «папка» для args - ее не рисует)
+	stack.push_back(t);  // последний элемент стека - текущий родитель для последующих детей
 }
 
+// Добавить узел без детей: в стек он не кладётся
 void Xml::leaf(const std::string &tag, const Node *, const Attrs &a, const std::string &edge)
 {
     add(tag, a, edge);
 }
 
-void Xml::close() { stack.pop_back(); }
+// Закрыть текущий узел: вернуться к его родителю
+void Xml::close() { 
+    stack.pop_back(); 
+}
 
 
-// DOT (Graphviz)  
+// Функция экранирования - позволяет правильно разбирать строку n3 [label="\"hi\""];   
 static std::string dot_esc(const std::string &s)
 {
     std::string r;
     for (char c : s) {
-        if (c == '"' || c == '\\') { r += '\\'; r += c; }
+        if (c == '"' || c == '\\') { 
+            r += '\\'; 
+            r += c;
+        }
         else if (c == '\n') r += "\\n";
         else r += c;
     }
     return r;
 }
 
+// Поиск значение свойства по названию; если его нет, вернуть ""
 static std::string attr(const Xml::TNode *t, const char *key)
 {
-    for (const auto &p : t->attrs) if (p.first == key) return p.second;
+    for (const auto &p : t->attrs) 
+        if (p.first == key) 
+            return p.second;
     return "";
 }
 
-// короткая подпись узла в DOT: только смысл (5, >, print, If else ...)
+// короткая подпись узла в DOT
 static std::string dot_text(const Xml::TNode *t)
 {
     const std::string &g = t->tag;
@@ -96,9 +112,10 @@ static std::string dot_text(const Xml::TNode *t)
     return g;
 }
 
+//нарисовать узел, стрелку и всех детей
 static void write_dot(std::ostream &out, const Xml::TNode *t, int &counter, int parent, const std::string &edge)
 {
-    int id = counter++;
+    int id = counter++; // взять текущий номер родителя, потом увеличить счётчик
     out << "  n" << id << " [label=\"" << dot_esc(dot_text(t)) << "\", shape=ellipse];\n";
     if (parent >= 0) {
         out << "  n" << parent << " -> n" << id;
@@ -120,6 +137,7 @@ static void write_dot(std::ostream &out, const Xml::TNode *t, int &counter, int 
     }
 }
 
+// Вывод дерева в формате DOT
 void Xml::write(std::ostream &out) const
 {
     out << "digraph AST {\n  node [shape=box, fontname=\"Helvetica\"];\n";
