@@ -196,7 +196,7 @@ class NilLit : public Expr   { public: void print(Xml &x) const override; };
 class UndefLit : public Expr { public: void print(Xml &x) const override; };   // --- 
 
 // ----- Операции -----
-// + - ! auto_cast 
+// один операнд: + - ! auto_cast 
 class UnaryExpr : public Expr {                  
 public:
     std::string op;
@@ -208,7 +208,7 @@ public:
     void print(Xml &x) const override;
 };
 
-// + - * / % %% < > == != <= >= && || or_else .. ..< ..= 
+// Два операнда: + - * / % %% < > == != <= >= && || or_else .. ..< ..=
 class BinaryExpr : public Expr {                
 public:
     std::string op;
@@ -221,7 +221,7 @@ public:
     void print(Xml &x) const override;
 };
 
-// c ? a : b   /   a if c else b 
+// Три операнда: c ? a : b   /   a if c else b
 class TernaryExpr : public Expr {               
 public:
     Expr *cond, *thenExpr, *elseExpr;
@@ -235,7 +235,7 @@ public:
     void print(Xml &x) const override;
 };
 
-// e or_return / or_break / or_continue 
+// Операция после выражения: e or_return / or_break / or_continue
 class PostfixExpr : public Expr {                
 public:
     std::string op;
@@ -247,11 +247,11 @@ public:
     void print(Xml &x) const override;
 };
 
-// f(a, b) 
+// вызов f(a, b) 
 class CallExpr : public Expr {                   
 public:
-    Expr *callee;
-    ExprList args;
+    Expr *callee;  // что вызываем
+    ExprList args;   // аргументы
     CallExpr(Expr *c, ExprList a) {
         callee = c;
         args = std::move(a); 
@@ -271,7 +271,7 @@ public:
     void print(Xml &x) const override;
 };
 
-// cast(T) e 
+// явного приведения типа cast(f32) e - значение i как f32
 class CastExpr : public Expr {                   
 public:
     TypeNode *type;
@@ -283,7 +283,7 @@ public:
     void print(Xml &x) const override;
 };
 
-// a[i] 
+// доступ к элементу по индексу: a[i]
 class IndexExpr : public Expr {                 
 public:
     Expr *base, *index;
@@ -294,7 +294,7 @@ public:
     void print(Xml &x) const override;
 };
 
-// a.b 
+// доступ по имени после точки: a.b
 class SelectorExpr : public Expr {               
 public:
     Expr *base;
@@ -306,7 +306,7 @@ public:
     void print(Xml &x) const override;
 };
 
-// .Red 
+// неявный селектор .Red: тип enum определяется по контексту
 class ImplicitSelExpr : public Expr {           
 public:
     std::string name;
@@ -338,7 +338,7 @@ public:
     void print(Xml &x) const override;
 };
 
-// x = 1  или просто 1 
+// Элемент литерала структуры: x = 1  или просто 1
 class LitElem : public Node {                    
 public:
     std::string name; // будет пусто, если элемент без имени 
@@ -363,7 +363,8 @@ public:
 };
 
 
-// Операторы
+// -------------- Операторы ----------
+// блок в фигурных скобках
 class BlockStmt : public Stmt {
 public:
     StmtList stmts;
@@ -373,6 +374,7 @@ public:
     void print(Xml &x) const override;
 };
 
+ // выражение отдельной строкой: f()
 class ExprStmt : public Stmt {
 public:
     Expr *expr;
@@ -386,11 +388,11 @@ public:
 class AssignStmt : public Stmt {                 
 public:
     std::string op;
-    ExprList lhs, rhs;
+    ExprList left, right;
     AssignStmt(std::string o, ExprList l, ExprList r) {
         op = std::move(o); 
-        lhs = std::move(l);
-        rhs = std::move(r);
+        left = std::move(l);
+        right = std::move(r);
     }
     void print(Xml &x) const override;
 };
@@ -398,8 +400,8 @@ public:
 class IfStmt : public Stmt {
 public:
     Stmt *init;   // if x := f(); x > 0 - может быть nullptr 
-    Expr *cond;
-    BlockStmt *thenBlock;
+    Expr *cond;   // условие
+    BlockStmt *thenBlock;     // ветка "да"
     Stmt *elseStmt;   // BlockStmt, IfStmt или nullptr 
     IfStmt(Stmt *i, Expr *c, BlockStmt *t, Stmt *e) {
         init = i; 
@@ -413,9 +415,9 @@ public:
 // for init; cond; post  /  for cond  /  for 
 class ForStmt : public Stmt {                    
 public:
-    Stmt *init;
-    Expr *cond;
-    Stmt *post;
+    Stmt *init;   // до цикла i := 0
+    Expr *cond;   // условие продолжения
+    Stmt *post;   // после каждой итерации
     Stmt *body;   // BlockStmt или одиночный оператор после do 
     ForStmt(Stmt *i, Expr *c, Stmt *p, Stmt *b) {
         init = i; 
@@ -429,8 +431,8 @@ public:
  // for a, b in expr 
 class ForInStmt : public Stmt {                 
 public:
-    ExprList vars;
-    Expr *iterable;
+    ExprList vars;   // переменные цикла
+    Expr *iterable;    // по чему идём
     Stmt *body;
     ForInStmt(ExprList v, Expr *it, Stmt *b) {
         vars = std::move(v); 
@@ -440,11 +442,12 @@ public:
     void print(Xml &x) const override;
 };
 
+// одна ветка case
 class CaseClause : public Node {
 public:
-    ExprList values;  // пусто = default-ветка (case:) 
+    ExprList values;   // пусто = ветка по умолчанию (case:)
     StmtList body;
-    bool fallsThrough;
+    bool fallsThrough;   // есть ли fallthrough в конце
     CaseClause(ExprList v, StmtList b, bool f) {
         values = std::move(v); 
         body = std::move(b); 
@@ -456,7 +459,7 @@ public:
 class SwitchStmt : public Stmt {
 public:
     Stmt *init;
-    Expr *tag;  // может быть nullptr 
+    Expr *tag;  // что сравниваем, может быть nullptr 
     std::vector<CaseClause *> cases;
     SwitchStmt(Stmt *i, Expr *t, std::vector<CaseClause *> c) {
         init = i; 
@@ -466,15 +469,17 @@ public:
     void print(Xml &x) const override;
 };
 
+ // return a, b
 class ReturnStmt : public Stmt {
 public:
-    ExprList values;
+    ExprList values; // пусто для "return"
     explicit ReturnStmt(ExprList v) {
         values = std::move(v);
     }
     void print(Xml &x) const override;
 };
 
+// defer: выполнить при выходе из блока : defer print("3")
 class DeferStmt : public Stmt {
 public:
     Stmt *stmt;
@@ -484,6 +489,7 @@ public:
     void print(Xml &x) const override;
 };
 
+// using x
 class UsingStmt : public Stmt {
 public:
     Expr *expr;
@@ -498,7 +504,7 @@ class ContinueStmt    : public Stmt { public: void print(Xml &x) const override;
 class FallthroughStmt : public Stmt { public: void print(Xml &x) const override; };
 
 
-// Объявления
+// ----------   Объявления   -----------
 // x: int = 5 ; x := 5 ; a, b := 1, 2 
 class VarDecl : public Decl {                    
 public:
@@ -536,7 +542,7 @@ class ProcDecl : public Decl {
 public:
     NameList names;
     std::vector<Field *> params;
-    std::vector<TypeNode *> results;
+    std::vector<TypeNode *> results;   / типы результатов
     BlockStmt *body;
     ProcDecl(NameList n, std::vector<Field *> p, std::vector<TypeNode *> r, BlockStmt *b) {
         names = std::move(n);
@@ -547,7 +553,7 @@ public:
     void print(Xml &x) const override;
 };
 
-// foo :: proc { foo_int, foo_str } 
+// Группа процедур (перегрузка): foo :: proc { foo_int, foo_str }
 class ProcGroupDecl : public Decl {              
 public:
     NameList names;
@@ -571,10 +577,11 @@ public:
     void print(Xml &x) const override;
 };
 
+// Корень дерева: вся программа
 class Program : public Node {
 public:
     std::string package;
-    std::vector<Decl *> decls;
+    std::vector<Decl *> decls; // объявления верхнего уровня
     Program(std::string p, std::vector<Decl *> d) {
         package = std::move(p); 
         decls = std::move(d); 
@@ -584,37 +591,39 @@ public:
 
 
 
-// Вывод дерева в DOT (Graphviz)
+// ------------ Вывод дерева в DOT ----------------
 /* Класс-«сборщик»: узлы при печати вызывают open/leaf/close, а Xml запоминает
    получившееся дерево. Потом оно выводится в формате DOT */
 class Xml {
 public:
     typedef std::vector<std::pair<std::string, std::string> > Attrs;
     struct TNode {
-        std::string tag;
+        std::string tag;   // название узла
         std::string edgeLabel; // подпись на стрелке от родителя
         Attrs attrs;
         bool group = false;   // служебная группа (names, args ...)
-        std::vector<TNode *> kids;
+        std::vector<TNode *> kids;   // дети
     };
 
     Xml();
     ~Xml();
-    Xml(const Xml &) = delete;
-    Xml &operator=(const Xml &) = delete;
+    Xml(const Xml &) = delete;   // копирование запрещено,
+    Xml &operator=(const Xml &) = delete; // чтобы не освободить узлы дважды
+     // open: начать узел с детьми; close: закончить его; leaf: узел без детей
     void open(const std::string &tag, const Node *n = nullptr, const Attrs &a = Attrs(), const std::string &edge = "");
     void leaf(const std::string &tag, const Node *n = nullptr, const Attrs &a = Attrs(), const std::string &edge = "");
     void close();
     void write(std::ostream &out) const;   // вывод в формате DOT
-    void nextEdge(const std::string &e) { pendingEdge = e; }
+    void nextEdge(const std::string &e) { pendingEdge = e; } // подпись для следующей стрелки
 
     private:
         std::string pendingEdge;
-        TNode *super;
-        std::vector<TNode *> stack;
+        TNode *super;    // служебный самый верхний узел
+        std::vector<TNode *> stack;    // открытые узлы; верхний - текущий родитель
         TNode *add(const std::string &tag, const Attrs &a, const std::string &edge = "");
 };
 
+// Напечатать дерево, начиная с root
 void print_tree(std::ostream &out, const Node *root);
 
 extern Program *root;   // корень дерева, заполняется парсером 
