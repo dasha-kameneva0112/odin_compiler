@@ -523,8 +523,7 @@ expr: ID                               { $$ = 0; }
     | expr '.' nl_list_opt ID llit lit_elem_list_opt '}'     { nl_leave($5); $$ = 2; } 
     ;
 
-
-cast_head: CAST lparen nl_list_opt type_expr ')'   { nl_leave($2); }
+cast_head: CAST nl_list_opt lparen nl_list_opt type_expr ')'   { nl_leave($3); }
          ;
 
 arg_list_opt: nl_list_opt                     
