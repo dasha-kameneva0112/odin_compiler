@@ -36,7 +36,7 @@ static void nl_leave(int old) {
 %define parse.error verbose
 %start program
 %type <int_val> expr                      /* 1 = выражение может быть оператором (вызов, or_return...) */
-%type <int_val> stmt line_stmt brace_stmt stmt_list stmts_end_line stmts_end_braced if_stmt else_clause    /* 1 = это 'if' без else */
+%type <int_val> line_stmt brace_stmt stmt_list stmts_end_line stmts_end_braced if_stmt else_clause for_do_brace_stmt    /* 1 = это 'if' без else */
 %type <int_val> expr_list simple_stmt
 %type <int_val> lparen lbrace lbrack llit
 
@@ -314,23 +314,20 @@ stmts_end_braced: brace_stmt              { $$ = $1; }
      | stmt_list NL else_clause           { if (!($1 & 1)) { yyerror("'else' without a matching 'if'"); YYERROR; } $$ = $3; }
      ;
 
-// один оператор (для DEFER и DO)
-stmt: line_stmt                           { $$ = 0; }
-    | brace_stmt                          { $$ = $1; }
-    ;
-
 // заканчивается на }, разделитель не нужен
 brace_stmt: if_stmt                       { $$ = $1; }
           | for_brace_stmt                { $$ = 0; }
           | switch_stmt                   { $$ = 0; }
           | block                         { $$ = 0; }
+          | for_do_brace_stmt             { $$ = $1; }   /* for ... do if x { } — заканчивается на } */
+          | DEFER nl_list_opt brace_stmt  { $$ = $3; }   /* defer { } / defer if x { } */
           ;
 
 line_stmt: simple_stmt                   { $$ = 0; }
-         | for_do_stmt                   { $$ = 0; }
+         | for_do_line_stmt              { $$ = 0; }
          | RETURN                        { $$ = 0; }
          | RETURN expr_list              { $$ = 0; }
-         | DEFER nl_list_opt stmt        { $$ = 0; }
+         | DEFER nl_list_opt line_stmt   { $$ = 0; }
          | BREAK                         { $$ = 0; }
          | CONTINUE                      { $$ = 0; }
          | USING nl_list_opt expr        { $$ = 0; }
@@ -384,8 +381,20 @@ if_stmt: if_head nl_list_opt block                           { $$ = 3; }
        | if_head nl_list_opt block ELSE nl_list_opt if_stmt  { $$ = $6; }
        ;
 
-for_brace_stmt: FOR block
-              | FOR nl_list block
+// тело — обычный оператор: после него нужен разделитель (как у любого line_stmt)
+for_do_line_stmt: for_do_head line_stmt     
+                ;
+
+// тело заканчивается на '}': разделитель не нужен (как у if/for-блока)
+for_do_brace_stmt: for_do_head brace_stmt   { $$ = $2; }
+                 ;
+
+for_do_head: FOR expr DO
+           | FOR expr_list IN expr DO
+           | FOR simple_stmt_opt ';' expr_opt ';' simple_stmt_opt DO
+           ;
+
+for_brace_stmt: FOR nl_list_opt block
         /* без переносов */
               | FOR expr nl_list_opt block
               | FOR expr_list IN expr nl_list_opt block
@@ -404,11 +413,6 @@ for_brace_stmt: FOR block
               | FOR nl_list simple_stmt_opt ';' nl_list_opt expr_opt ';' nl_list_opt block
               | FOR nl_list simple_stmt_opt ';' nl_list_opt expr_opt ';' nl_list_opt simple_stmt nl_list_opt block
               ;
-
-for_do_stmt: FOR expr DO stmt
-           | FOR expr_list IN expr DO stmt
-           | FOR simple_stmt_opt ';' expr_opt ';' simple_stmt_opt DO stmt
-           ;
 
 // switch x { } 
 //    switch { } 
@@ -509,7 +513,7 @@ expr: ID                               { $$ = 0; }
     | '.' ID                                        { $$ = 0; }     
 
 // приведение типа 
-    | CAST '(' type_expr ')' expr %prec UNARY       { $$ = 0; }
+    | cast_head expr %prec UNARY       { $$ = 0; }
 
 /* литерал массива: [3]int{1, 2, 3}   []int{}   [dynamic]int{} */
     | array_lit_type llit elem_list_opt '}'                  { nl_leave($2); $$ = 2; }
@@ -518,6 +522,10 @@ expr: ID                               { $$ = 0; }
     | ID llit lit_elem_list_opt '}'                          { nl_leave($2); $$ = 2; }         
     | expr '.' nl_list_opt ID llit lit_elem_list_opt '}'     { nl_leave($5); $$ = 2; } 
     ;
+
+
+cast_head: CAST lparen nl_list_opt type_expr ')'   { nl_leave($2); }
+         ;
 
 arg_list_opt: nl_list_opt                     
            | nl_list_opt arg_list  nl_list_opt                   
