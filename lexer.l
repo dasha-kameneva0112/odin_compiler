@@ -288,6 +288,7 @@ void append_utf8(char *dest, unsigned int codepoint) {
 
 /* '{' блока или '{' литерала Pair{...} */
 static int prev_tok = 0;      // предыдущий токен
+static int prev_sig = 0;      // хранит предыдущий токен, не считая NL
 static int paren = 0;         // глубина скобок ( ) и [ ]
 static int header = 0;        // 0 — нет; 1 — шапка if/for/switch; 2 — сигнатура proc
 static int header_paren = 0;  // глубина скобок, на которой началась шапка
@@ -346,6 +347,8 @@ int yylex(void)
             header = 0;  /* блок */
         else if (prev_tok == ID || is_base_type(prev_tok))
             t = LIT_LBRACE; /* литерал */
+        else if (prev_sig == '=' || prev_sig == ',' || prev_sig == '(' || prev_sig == RETURN)
+            t = LIT_LBRACE;
     }
 
     /* уровень скобок считаем после того, как '{' мог стать LIT_LBRACE */
@@ -356,5 +359,6 @@ int yylex(void)
     }
 
     prev_tok = t;
+    if (t != NL) prev_sig = t;
     return t;
 }

@@ -196,7 +196,7 @@ return_type_list: type_expr
 
 // Переменные 
 //  x: int = 5   x: int   x := 5   x, y := 1, 2   MAX: int : 100  a: [3]int = {1, 2, 3}
-var_decl: id_list ':' nl_list_opt type_expr '=' nl_list_opt init_list 
+var_decl: id_list ':' nl_list_opt type_expr '=' nl_list_opt expr_list 
         | id_list ':' nl_list_opt type_expr
         | id_list OP_DECL_INFERRED nl_list_opt expr_list  
         ;
@@ -244,15 +244,6 @@ base_type: BOOL
          | F64                    
          | STRING                            
          | RUNE                           
-         ;
-
-/* правая часть инициализации: выражения или {a, b, c} */
-init_list: init_item
-         | init_list ',' nl_list_opt init_item
-         ;
-
-init_item: expr
-         | lbrace elem_list_opt '}'
          ;
 
 // Поля структуры 
@@ -344,7 +335,7 @@ simple_stmt: expr_list '=' nl_list_opt expr_list                 { $$ = $4 & 2; 
            | expr_list OP_DECL_INFERRED nl_list_opt expr_list    { $$ = $4 & 2; }
            | expr_list OP_DECL_TYPED nl_list_opt expr_list       { $$ = $4 & 2; }
            | expr_list ':' nl_list_opt  type_expr                             { $$ = 0; }
-           | expr_list ':' nl_list_opt  type_expr '=' nl_list_opt init_list   { $$ = 0; }
+           | expr_list ':' nl_list_opt  type_expr '=' nl_list_opt expr_list   { $$ = 0; }
            | expr_list ':' nl_list_opt type_expr ':' nl_list_opt expr_list   { $$ = $7 & 2; }
            | expr OP_ADD_ASSIGN nl_list_opt expr                 { $$ = $4 & 2; }
            | expr OP_SUB_ASSIGN nl_list_opt expr                 { $$ = $4 & 2; }
@@ -517,7 +508,8 @@ expr: ID                               { $$ = 0; }
 
 /* литерал массива: [3]int{1, 2, 3}   []int{}   [dynamic]int{} */
     | array_lit_type llit elem_list_opt '}'                  { nl_leave($2); $$ = 2; }
-
+    /* литерал без типа: {1, 2, 3} (после = , ( return) */
+    | llit elem_list_opt '}'                          { nl_leave($1); $$ = 0; }
 /* литерал структуры: Pair{x = 1, y = 2}   Pair{1, 2}   pkg.Pair{} */
     | ID llit lit_elem_list_opt '}'                          { nl_leave($2); $$ = 2; }         
     | expr '.' nl_list_opt ID llit lit_elem_list_opt '}'     { nl_leave($5); $$ = 2; } 
