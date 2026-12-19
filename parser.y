@@ -36,7 +36,6 @@ static void nl_leave(int old) {
 %define parse.error verbose
 %start program
 %type <int_val> expr                      /* 1 = выражение может быть оператором (вызов, or_return...) */
-%type <int_val> line_stmt brace_stmt stmt_list stmts_end_line stmts_end_braced if_stmt else_clause for_do_brace_stmt    /* 1 = это 'if' без else */
 %type <int_val> expr_list simple_stmt
 %type <int_val> lparen lbrace lbrack llit
 
@@ -284,47 +283,43 @@ stmt_list_opt: opt_terms
              | opt_terms stmt_list opt_terms
              ;
 
-else_clause: ELSE nl_list_opt block      { $$ = 2; }
-           | ELSE nl_list_opt if_stmt    { $$ = $3; }
-           ;
-   
-stmt_list: stmts_end_line                { $$ = 0; }
-         | stmts_end_braced              { $$ = $1; }
+  
+stmt_list: stmts_end_line              
+         | stmts_end_braced       
          ;
 
 // список, у которого последний оператор обычный (line_stmt)
-stmts_end_line: line_stmt                 { $$ = 0; }
-     | stmt_list terms line_stmt          { $$ = 0; }
-     | stmts_end_braced line_stmt         { $$ = 0; }
+stmts_end_line: line_stmt              
+     | stmt_list terms line_stmt        
+     | stmts_end_braced line_stmt    
      ;
 
 // список, у которого последний оператор заканчивается на } (brace_stmt)
-stmts_end_braced: brace_stmt              { $$ = $1; }
-     | stmt_list terms brace_stmt         { $$ = $3; }
-     | stmts_end_braced brace_stmt        { $$ = $2; }
-     | stmt_list NL else_clause           { if (!($1 & 1)) { yyerror("'else' without a matching 'if'"); YYERROR; } $$ = $3; }
+stmts_end_braced: brace_stmt           
+     | stmt_list terms brace_stmt       
+     | stmts_end_braced brace_stmt       
      ;
 
 // заканчивается на }, разделитель не нужен
-brace_stmt: if_stmt                       { $$ = $1; }
-          | for_brace_stmt                { $$ = 0; }
-          | switch_stmt                   { $$ = 0; }
-          | block                         { $$ = 0; }
-          | for_do_brace_stmt             { $$ = $1; }   /* for ... do if x { } — заканчивается на } */
-          | DEFER nl_list_opt brace_stmt  { $$ = $3; }   /* defer { } / defer if x { } */
+brace_stmt: if_stmt                
+          | for_brace_stmt           
+          | switch_stmt           
+          | block                   
+          | for_do_brace_stmt           
+          | DEFER nl_list_opt brace_stmt  
           ;
 
-line_stmt: simple_stmt                   { $$ = 0; }
-         | for_do_line_stmt              { $$ = 0; }
-         | RETURN                        { $$ = 0; }
-         | RETURN expr_list              { $$ = 0; }
-         | DEFER nl_list_opt line_stmt   { $$ = 0; }
-         | BREAK                         { $$ = 0; }
-         | CONTINUE                      { $$ = 0; }
-         | USING nl_list_opt expr        { $$ = 0; }
-         | expr_list OP_DECL_TYPED nl_list_opt type_core    { $$ = 0; }
-         | expr_list OP_DECL_TYPED nl_list_opt PROC nl_list_opt params return_type opt_nl block   { $$ = 0; }
-         | expr_list OP_DECL_TYPED nl_list_opt PROC lbrace proc_group '}'   { nl_leave($5); $$ = 0; }
+line_stmt: simple_stmt             
+         | for_do_line_stmt        
+         | RETURN                      
+         | RETURN expr_list            
+         | DEFER nl_list_opt line_stmt 
+         | BREAK                      
+         | CONTINUE              
+         | USING nl_list_opt expr       
+         | expr_list OP_DECL_TYPED nl_list_opt type_core    
+         | expr_list OP_DECL_TYPED nl_list_opt PROC nl_list_opt params return_type opt_nl block   
+         | expr_list OP_DECL_TYPED nl_list_opt PROC lbrace proc_group '}'   { nl_leave($5); }
          ;   
 
 // Простые операторы-выражения 
@@ -367,9 +362,9 @@ if_head: IF nl_list_opt expr
        | IF nl_list_opt simple_stmt ';' nl_list_opt expr
        ;
 
-if_stmt: if_head nl_list_opt block                           { $$ = 3; }
-       | if_head nl_list_opt block ELSE nl_list_opt block    { $$ = 2; }
-       | if_head nl_list_opt block ELSE nl_list_opt if_stmt  { $$ = $6; }
+if_stmt: if_head nl_list_opt block                    
+       | if_head nl_list_opt block ELSE nl_list_opt block    
+       | if_head nl_list_opt block ELSE nl_list_opt if_stmt  
        ;
 
 // тело — обычный оператор: после него нужен разделитель (как у любого line_stmt)
@@ -377,7 +372,7 @@ for_do_line_stmt: for_do_head line_stmt
                 ;
 
 // тело заканчивается на '}': разделитель не нужен (как у if/for-блока)
-for_do_brace_stmt: for_do_head brace_stmt   { $$ = $2; }
+for_do_brace_stmt: for_do_head brace_stmt 
                  ;
 
 for_do_head: FOR expr DO

@@ -231,11 +231,12 @@ ESC_UNICODE32 \\U{HEX_DIGIT}{8}
 
 
     /* идентификаторы и пробелы */
-({LETTER}|_)({LETTER}|{DIGIT}|_)*   { yylval.str_val = strdup(yytext); return ID; }
-[ \t\r]+                            { /* пропускаем пробелы */ }
-\n                                  { return NL; }
-"\\"[ \t\r]*\n                       { /* \ поглощает перевод строки */ }
-<*>.                                { fprintf(stderr, "Lex error: unknown symbol '%s' at %d:%d\n", yytext, yylloc.first_line, yylloc.first_column); return LEX_ERROR; }
+({LETTER}|_)({LETTER}|{DIGIT}|_)*         { yylval.str_val = strdup(yytext); return ID; }
+[ \t\r]+                                  { /* пропускаем пробелы */ }
+\n[ \t\r]*/"else"[^a-zA-Z0-9_\x80-\xFF]   { /* "}\n else": NL перед else не нужен */ }
+\n                                        { return NL; }
+"\\"[ \t\r]*\n                            { /* \ поглощает перевод строки */ }
+<*>.                                      { fprintf(stderr, "Lex error: unknown symbol '%s' at %d:%d\n", yytext, yylloc.first_line, yylloc.first_column); return LEX_ERROR; }
 
 %%
 
