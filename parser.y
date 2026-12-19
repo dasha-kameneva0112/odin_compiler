@@ -527,13 +527,9 @@ cast_head: CAST nl_list_opt lparen nl_list_opt type_expr ')'   { nl_leave($3); }
          ;
 
 arg_list_opt: nl_list_opt                     
-           | nl_list_opt arg_list  nl_list_opt                   
-           | nl_list_opt arg_list ',' nl_list_opt
-           ;
-
-arg_list: expr
-        | arg_list ',' nl_list_opt expr
-        ;
+            | nl_list_opt expr_list  nl_list_opt                   
+            | nl_list_opt expr_list ',' nl_list_opt
+            ;
 
 elem_list_opt: nl_list_opt
              | nl_list_opt elem_list nl_list_opt 
